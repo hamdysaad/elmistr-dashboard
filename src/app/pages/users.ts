@@ -1,17 +1,18 @@
-import { Component, DestroyRef, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Api, ApiErrors } from '../core/api';
 import { Auth } from '../core/auth';
+import { Avatar } from '../core/avatar';
 import { I18n } from '../core/i18n';
-import { ROLES, STATUSES, User, UserStatus, isPrivileged } from '../core/models';
+import { Page, ROLES, STATUSES, User, UserStatus, isPrivileged } from '../core/models';
 import { TextKeyPipe } from '../core/text-key.pipe';
 import { Toast } from '../core/toast';
 import { UserDialog } from './user-dialog';
 
 /** The filters live in the URL, so they survive a reload and can be linked to. */
-@Component({ selector: 'app-users', imports: [TextKeyPipe, UserDialog], templateUrl: './users.html' })
+@Component({ selector: 'app-users', imports: [Avatar, TextKeyPipe, UserDialog], templateUrl: './users.html' })
 export class UsersPage {
   protected readonly i18n = inject(I18n);
   protected readonly auth = inject(Auth);
@@ -44,6 +45,12 @@ export class UsersPage {
     stream: ({ params }) => this.api.users(params),
   });
 
+  /** Keeps the current rows on screen while the next ones load, so the table does not flicker. */
+  protected readonly shown = linkedSignal<Page<User> | undefined, Page<User> | undefined>({
+    source: () => (this.users.hasValue() ? this.users.value() : undefined),
+    computation: (loaded, previous) => loaded ?? previous?.value,
+  });
+
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
   }
@@ -68,10 +75,6 @@ export class UsersPage {
 
   protected isMe(user: User): boolean {
     return user.id === this.auth.user()?.id;
-  }
-
-  protected roleNames(user: User): string {
-    return user.roles.map((role) => this.i18n.t(`role.${role}`)).join(this.i18n.language() === 'ar' ? '، ' : ', ');
   }
 
   /** The backend enforces the same rules. This only avoids showing buttons that would fail. */

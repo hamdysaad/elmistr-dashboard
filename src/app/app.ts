@@ -7,9 +7,12 @@ import { Toast } from './core/toast';
   imports: [RouterOutlet],
   template: `
     <router-outlet />
-    <div aria-live="polite">
+    <div class="toast-area" aria-live="polite">
       @if (toast.message(); as message) {
-        <p class="toast" [class.toast-error]="message.error">{{ message.text }}</p>
+        <div class="app-toast" [class.app-toast-error]="message.error">
+          <i class="bi" [class.bi-check-circle]="!message.error" [class.bi-exclamation-circle]="message.error" aria-hidden="true"></i>
+          {{ message.text }}
+        </div>
       }
     </div>
   `,

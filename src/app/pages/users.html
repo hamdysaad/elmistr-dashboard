@@ -1,96 +1,119 @@
-<header class="page-header">
-  <h1>{{ i18n.t('users') }}</h1>
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <h1 class="h3 mb-0">{{ i18n.t('users') }}</h1>
   @if (auth.can('USER_CREATE')) {
-    <button class="primary" (click)="dialog().open(null)">{{ i18n.t('addUser') }}</button>
+    <button class="btn btn-primary" (click)="dialog().open(null)"><i class="bi bi-person-plus me-2" aria-hidden="true"></i>{{ i18n.t('addUser') }}</button>
   }
 </header>
 
-<div class="filters">
-  <input type="search" [value]="q() ?? ''" (input)="searchLater($event)" [placeholder]="i18n.t('search')" [attr.aria-label]="i18n.t('search')" dir="auto" />
-  <select [value]="role() ?? ''" (change)="filter({ role: selected($event) })" [attr.aria-label]="i18n.t('roles')">
-    <option value="" [selected]="!role()">{{ i18n.t('allRoles') }}</option>
-    @for (option of roles; track option) {
-      <option [value]="option" [selected]="option === role()">{{ i18n.t('role.' + option | textKey) }}</option>
-    }
-  </select>
-  <select [value]="status() ?? ''" (change)="filter({ status: selected($event) })" [attr.aria-label]="i18n.t('status')">
-    <option value="" [selected]="!status()">{{ i18n.t('allStatuses') }}</option>
-    @for (option of statuses; track option) {
-      <option [value]="option" [selected]="option === status()">{{ i18n.t('status.' + option | textKey) }}</option>
-    }
-  </select>
-</div>
+<div class="card">
+  <div class="d-flex flex-wrap gap-3 p-3 border-bottom">
+    <div class="status-tabs" role="group" [attr.aria-label]="i18n.t('status')">
+      <button [class.active]="!status()" [attr.aria-pressed]="!status()" (click)="filter({ status: null })">{{ i18n.t('all') }}</button>
+      @for (option of statuses; track option) {
+        <button [class.active]="option === status()" [attr.aria-pressed]="option === status()" (click)="filter({ status: option })">{{ i18n.t('status.' + option | textKey) }}</button>
+      }
+    </div>
+    <select class="form-select role-filter" (change)="filter({ role: selected($event) })" [attr.aria-label]="i18n.t('roles')">
+      <option value="" [selected]="!role()">{{ i18n.t('allRoles') }}</option>
+      @for (option of roles; track option) {
+        <option [value]="option" [selected]="option === role()">{{ i18n.t('role.' + option | textKey) }}</option>
+      }
+    </select>
+    <div class="search flex-grow-1">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" class="form-control" [value]="q() ?? ''" (input)="searchLater($event)" [placeholder]="i18n.t('search')" [attr.aria-label]="i18n.t('search')" dir="auto" />
+    </div>
+  </div>
 
-@if (users.error(); as error) {
-  <div class="card empty" role="alert">
-    <p class="error">{{ errors.read(error).message }}</p>
-    <button (click)="users.reload()">{{ i18n.t('retry') }}</button>
-  </div>
-} @else if (!users.hasValue()) {
-  <p class="empty">{{ i18n.t('loading') }}</p>
-} @else if (users.value().items.length === 0) {
-  <div class="card empty">
-    <h2>{{ i18n.t('noUsers') }}</h2>
-    <p>{{ i18n.t('noUsersHint') }}</p>
-    <button (click)="filter({ q: null, role: null, status: null })">{{ i18n.t('clearFilters') }}</button>
-  </div>
-} @else {
-  <div class="card table-card">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">{{ i18n.t('name') }}</th>
-          <th scope="col">{{ i18n.t('email') }}</th>
-          <th scope="col">{{ i18n.t('phone') }}</th>
-          <th scope="col">{{ i18n.t('roles') }}</th>
-          <th scope="col">{{ i18n.t('status') }}</th>
-          <th scope="col">{{ i18n.t('joined') }}</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (user of users.value().items; track user.id) {
-          <tr>
-            <td><bdi>{{ user.fullName }}</bdi>@if (isMe(user)) {<span class="muted">&ngsp;({{ i18n.t('you') }})</span> }</td>
-            <td><bdi dir="ltr">{{ user.email ?? '–' }}</bdi></td>
-            <td class="nowrap"><bdi dir="ltr">{{ user.phone ?? '–' }}</bdi></td>
-            <td>{{ roleNames(user) }}</td>
-            <td><span class="badge" [attr.data-status]="user.status">{{ i18n.t('status.' + user.status | textKey) }}</span></td>
-            <td class="nowrap">{{ i18n.date(user.createdAt) }}</td>
-            <td class="actions">
-              @if (canChangeStatus(user)) {
-                @switch (user.status) {
-                  @case ('ACTIVE') { <button (click)="askToSuspend(user)">{{ i18n.t('suspend') }}</button> }
-                  @case ('PENDING_APPROVAL') { <button class="primary" [disabled]="busy()" (click)="setStatus(user, 'ACTIVE')">{{ i18n.t('approve') }}</button> }
-                  @case ('SUSPENDED') { <button [disabled]="busy()" (click)="setStatus(user, 'ACTIVE')">{{ i18n.t('reactivate') }}</button> }
-                }
-              }
-              @if (canEdit(user)) {
-                <button (click)="dialog().open(user)">{{ i18n.t('edit') }}</button>
-              }
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  @if (users.value().totalPages > 1) {
-    <nav class="pager">
-      <button [disabled]="pageNumber() === 0" (click)="goTo(pageNumber() - 1)">{{ i18n.t('previous') }}</button>
-      <span>{{ i18n.t('page') }} {{ pageNumber() + 1 }} {{ i18n.t('of') }} {{ users.value().totalPages }}</span>
-      <button [disabled]="pageNumber() + 1 >= users.value().totalPages" (click)="goTo(pageNumber() + 1)">{{ i18n.t('next') }}</button>
-    </nav>
+  @if (users.error(); as error) {
+    <div class="empty" role="alert">
+      <i class="bi bi-wifi-off" aria-hidden="true"></i>
+      <p class="text-danger mb-0">{{ errors.read(error).message }}</p>
+      <button class="btn btn-outline-secondary" (click)="users.reload()">{{ i18n.t('retry') }}</button>
+    </div>
+  } @else if (shown(); as result) {
+    @if (result.items.length === 0) {
+      <div class="empty">
+        <i class="bi bi-people" aria-hidden="true"></i>
+        <h2 class="h5 mb-0">{{ i18n.t('noUsers') }}</h2>
+        <p class="text-secondary mb-0">{{ i18n.t('noUsersHint') }}</p>
+        <button class="btn btn-outline-secondary" (click)="filter({ q: null, role: null, status: null })">{{ i18n.t('clearFilters') }}</button>
+      </div>
+    } @else {
+      <div class="table-responsive" [class.refreshing]="users.isLoading()" [attr.aria-busy]="users.isLoading()">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">{{ i18n.t('name') }}</th>
+              <th scope="col">{{ i18n.t('phone') }}</th>
+              <th scope="col">{{ i18n.t('roles') }}</th>
+              <th scope="col">{{ i18n.t('status') }}</th>
+              <th scope="col">{{ i18n.t('joined') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of result.items; track user.id) {
+              <tr>
+                <td>
+                  <div class="d-flex align-items-center gap-3">
+                    <app-avatar [name]="user.fullName" />
+                    <div>
+                      <div class="fw-medium"><bdi>{{ user.fullName }}</bdi>@if (isMe(user)) {<span class="text-secondary fw-normal">&ngsp;({{ i18n.t('you') }})</span>}</div>
+                      @if (user.email) { <div class="small text-secondary"><bdi>{{ user.email }}</bdi></div> }
+                    </div>
+                  </div>
+                </td>
+                <td class="text-nowrap"><bdi dir="ltr">{{ user.phone ?? '–' }}</bdi></td>
+                <td>
+                  <div class="d-flex flex-wrap gap-1">
+                    @for (item of user.roles; track item) { <span class="role-tag">{{ i18n.t('role.' + item | textKey) }}</span> }
+                  </div>
+                </td>
+                <td><span class="status" [attr.data-status]="user.status">{{ i18n.t('status.' + user.status | textKey) }}</span></td>
+                <td class="text-nowrap text-secondary">{{ i18n.date(user.createdAt) }}</td>
+                <td class="text-nowrap text-end">
+                  @if (canChangeStatus(user)) {
+                    @switch (user.status) {
+                      @case ('ACTIVE') { <button class="btn btn-sm btn-quiet" (click)="askToSuspend(user)">{{ i18n.t('suspend') }}</button> }
+                      @case ('PENDING_APPROVAL') { <button class="btn btn-sm btn-primary" [disabled]="busy()" (click)="setStatus(user, 'ACTIVE')">{{ i18n.t('approve') }}</button> }
+                      @case ('SUSPENDED') { <button class="btn btn-sm btn-quiet" [disabled]="busy()" (click)="setStatus(user, 'ACTIVE')">{{ i18n.t('reactivate') }}</button> }
+                    }
+                  }
+                  @if (canEdit(user)) {
+                    <button class="btn btn-sm btn-outline-secondary ms-2" (click)="dialog().open(user)">{{ i18n.t('edit') }}</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (result.totalPages > 1) {
+        <nav class="d-flex justify-content-between align-items-center p-3 border-top" [attr.aria-label]="i18n.t('page')">
+          <span class="text-secondary">{{ i18n.t('page') }} {{ pageNumber() + 1 }} {{ i18n.t('of') }} {{ result.totalPages }}</span>
+          <div class="btn-group">
+            <button class="btn btn-outline-secondary" [disabled]="pageNumber() === 0" (click)="goTo(pageNumber() - 1)">{{ i18n.t('previous') }}</button>
+            <button class="btn btn-outline-secondary" [disabled]="pageNumber() + 1 >= result.totalPages" (click)="goTo(pageNumber() + 1)">{{ i18n.t('next') }}</button>
+          </div>
+        </nav>
+      }
+    }
+  } @else {
+    <div class="empty"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">{{ i18n.t('loading') }}</span></div></div>
   }
-}
+</div>
 
 <app-user-dialog (saved)="users.reload()" />
 
-<dialog #confirm class="stack" aria-labelledby="suspend-title" (close)="suspending.set(null)">
-  <h2 id="suspend-title">{{ i18n.t('suspendQuestion') }}</h2>
-  <p><strong><bdi>{{ suspending()?.fullName }}</bdi></strong></p>
-  <p>{{ i18n.t('suspendExplain') }}</p>
-  <div class="buttons">
-    <button (click)="confirm.close()">{{ i18n.t('cancel') }}</button>
-    <button class="danger" [disabled]="busy()" (click)="suspend()">{{ i18n.t('suspend') }}</button>
+<dialog #confirm aria-labelledby="suspend-title" (close)="suspending.set(null)">
+  <div class="p-4">
+    <h2 id="suspend-title" class="h5">{{ i18n.t('suspendQuestion') }}</h2>
+    <p class="fw-medium mb-2"><bdi>{{ suspending()?.fullName }}</bdi></p>
+    <p class="text-secondary mb-0">{{ i18n.t('suspendExplain') }}</p>
+  </div>
+  <div class="dialog-footer">
+    <button class="btn btn-outline-secondary" (click)="confirm.close()">{{ i18n.t('cancel') }}</button>
+    <button class="btn btn-danger" [disabled]="busy()" (click)="suspend()">{{ i18n.t('suspend') }}</button>
   </div>
 </dialog>

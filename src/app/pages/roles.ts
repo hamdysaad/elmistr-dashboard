@@ -12,54 +12,60 @@ import { Toast } from '../core/toast';
   selector: 'app-roles',
   imports: [TextKeyPipe],
   template: `
-    <header class="page-header"><h1>{{ i18n.t('rolesAndPermissions') }}</h1></header>
-    <p class="muted">{{ i18n.t(auth.can('ROLE_UPDATE') ? 'permissionsHint' : 'readOnly') }}</p>
+    <h1 class="h3 mb-1">{{ i18n.t('rolesAndPermissions') }}</h1>
+    <p class="text-secondary mb-4">{{ i18n.t(auth.can('ROLE_UPDATE') ? 'permissionsHint' : 'readOnly') }}</p>
 
-    @if (loaded.error(); as error) {
-      <div class="card empty" role="alert">
-        <p class="error">{{ errors.read(error).message }}</p>
-        <button (click)="loaded.reload()">{{ i18n.t('retry') }}</button>
-      </div>
-    } @else if (!loaded.hasValue()) {
-      <p class="empty">{{ i18n.t('loading') }}</p>
-    } @else {
-      <div class="card table-card">
-        <table class="matrix">
-          <thead>
-            <tr>
-              <th scope="col">{{ i18n.t('permission') }}</th>
-              @for (role of roles(); track role.name) {
-                <th scope="col">{{ i18n.t('role.' + role.name | textKey) }}</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (permission of permissions; track permission) {
+    <div class="card">
+      @if (loaded.error(); as error) {
+        <div class="empty" role="alert">
+          <i class="bi bi-wifi-off" aria-hidden="true"></i>
+          <p class="text-danger mb-0">{{ errors.read(error).message }}</p>
+          <button class="btn btn-outline-secondary" (click)="loaded.reload()">{{ i18n.t('retry') }}</button>
+        </div>
+      } @else if (!loaded.hasValue()) {
+        <div class="empty"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">{{ i18n.t('loading') }}</span></div></div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 matrix">
+            <thead>
               <tr>
-                <th scope="row">{{ i18n.t('permission.' + permission | textKey) }}</th>
+                <th scope="col">{{ i18n.t('permission') }}</th>
                 @for (role of roles(); track role.name) {
-                  <td>
-                    <input
-                      type="checkbox"
-                      [checked]="role.permissions.includes(permission)"
-                      [disabled]="!editable(role) || saving()"
-                      [attr.aria-label]="i18n.t('role.' + role.name | textKey) + ': ' + i18n.t('permission.' + permission | textKey)"
-                      (change)="toggle(role, permission)"
-                    />
-                  </td>
+                  <th scope="col">{{ i18n.t('role.' + role.name | textKey) }}</th>
                 }
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      @if (auth.can('ROLE_UPDATE')) {
-        <div class="buttons">
-          <button [disabled]="changed().length === 0 || saving()" (click)="loaded.reload()">{{ i18n.t('cancel') }}</button>
-          <button class="primary" [disabled]="changed().length === 0 || saving()" (click)="save()">{{ i18n.t('save') }}</button>
+            </thead>
+            <tbody>
+              @for (permission of permissions; track permission) {
+                <tr>
+                  <th scope="row">{{ i18n.t('permission.' + permission | textKey) }}</th>
+                  @for (role of roles(); track role.name) {
+                    <td>
+                      <div class="form-switch">
+                        <input
+                          type="checkbox"
+                          class="form-check-input"
+                          [checked]="role.permissions.includes(permission)"
+                          [disabled]="!editable(role) || saving()"
+                          [attr.aria-label]="i18n.t('role.' + role.name | textKey) + ': ' + i18n.t('permission.' + permission | textKey)"
+                          (change)="toggle(role, permission)"
+                        />
+                      </div>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
+        @if (auth.can('ROLE_UPDATE')) {
+          <div class="dialog-footer">
+            <button class="btn btn-outline-secondary" [disabled]="changed().length === 0 || saving()" (click)="loaded.reload()">{{ i18n.t('cancel') }}</button>
+            <button class="btn btn-primary" [disabled]="changed().length === 0 || saving()" (click)="save()">{{ i18n.t('save') }}</button>
+          </div>
+        }
       }
-    }
+    </div>
   `,
 })
 export class RolesPage {

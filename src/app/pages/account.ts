@@ -11,45 +11,48 @@ import { Toast } from '../core/toast';
   selector: 'app-account',
   imports: [FormsModule],
   template: `
-    <header class="page-header"><h1>{{ i18n.t('myAccount') }}</h1></header>
-    <div class="columns">
-      <form class="card stack" (ngSubmit)="saveProfile()" novalidate>
-        <h2>{{ i18n.t('profile') }}</h2>
-        <label class="field">
-          {{ i18n.t('name') }}
-          <input name="fullName" [(ngModel)]="fullName" dir="auto" autocomplete="name" />
-          @if (fields()['fullName']; as text) { <span class="error">{{ text }}</span> }
-        </label>
-        <label class="field">
-          {{ i18n.t('email') }}
-          <input name="email" type="email" [(ngModel)]="email" dir="ltr" autocomplete="email" />
-          @if (fields()['email']; as text) { <span class="error">{{ text }}</span> }
-        </label>
-        <label class="field">
-          {{ i18n.t('phone') }}
-          <input name="phone" type="tel" [(ngModel)]="phone" dir="ltr" autocomplete="tel" />
-        </label>
-        @if (profileError()) { <p class="error" role="alert">{{ profileError() }}</p> }
-        <div class="buttons"><button class="primary" [disabled]="busy()">{{ i18n.t('save') }}</button></div>
-      </form>
-
-      <form class="card stack" (ngSubmit)="savePassword()" novalidate>
-        <h2>{{ i18n.t(hasPassword ? 'changePassword' : 'setPassword') }}</h2>
-        @if (hasPassword) {
-          <label class="field">
-            {{ i18n.t('currentPassword') }}
-            <input name="current" type="password" [(ngModel)]="currentPassword" autocomplete="current-password" />
-          </label>
-        }
-        <label class="field">
-          {{ i18n.t('newPassword') }}
-          <input name="new" type="password" [(ngModel)]="newPassword" autocomplete="new-password" />
-          @if (fields()['newPassword']; as text) { <span class="error">{{ text }}</span> }
-        </label>
-        <p class="muted">{{ i18n.t('passwordNote') }}</p>
-        @if (passwordError()) { <p class="error" role="alert">{{ passwordError() }}</p> }
-        <div class="buttons"><button class="primary" [disabled]="busy() || !newPassword()">{{ i18n.t('save') }}</button></div>
-      </form>
+    <h1 class="h3 mb-4">{{ i18n.t('myAccount') }}</h1>
+    <div class="row g-4 align-items-start">
+      <div class="col-xl-6">
+        <form class="card vstack gap-3 p-4" (ngSubmit)="saveProfile()" novalidate>
+          <h2 class="h5 mb-0">{{ i18n.t('profile') }}</h2>
+          <div>
+            <label class="form-label" for="fullName">{{ i18n.t('name') }}</label>
+            <input id="fullName" name="fullName" class="form-control" [class.is-invalid]="fields()['fullName']" [(ngModel)]="fullName" dir="auto" autocomplete="name" />
+            @if (fields()['fullName']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+          </div>
+          <div>
+            <label class="form-label" for="email">{{ i18n.t('email') }}</label>
+            <input id="email" name="email" type="email" class="form-control" [class.is-invalid]="fields()['email']" [(ngModel)]="email" dir="ltr" autocomplete="email" />
+            @if (fields()['email']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+          </div>
+          <div>
+            <label class="form-label" for="phone">{{ i18n.t('phone') }}</label>
+            <input id="phone" name="phone" type="tel" class="form-control" [(ngModel)]="phone" dir="ltr" autocomplete="tel" />
+          </div>
+          @if (profileError()) { <div class="alert alert-danger mb-0" role="alert">{{ profileError() }}</div> }
+          <button class="btn btn-primary align-self-end" [disabled]="busy()">{{ i18n.t('save') }}</button>
+        </form>
+      </div>
+      <div class="col-xl-6">
+        <form class="card vstack gap-3 p-4" (ngSubmit)="savePassword()" novalidate>
+          <h2 class="h5 mb-0">{{ i18n.t(hasPassword ? 'changePassword' : 'setPassword') }}</h2>
+          @if (hasPassword) {
+            <div>
+              <label class="form-label" for="current">{{ i18n.t('currentPassword') }}</label>
+              <input id="current" name="current" type="password" class="form-control" [(ngModel)]="currentPassword" autocomplete="current-password" />
+            </div>
+          }
+          <div>
+            <label class="form-label" for="new">{{ i18n.t('newPassword') }}</label>
+            <input id="new" name="new" type="password" class="form-control" [class.is-invalid]="fields()['newPassword']" [(ngModel)]="newPassword" autocomplete="new-password" />
+            @if (fields()['newPassword']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+            <div class="form-text">{{ i18n.t('passwordNote') }}</div>
+          </div>
+          @if (passwordError()) { <div class="alert alert-danger mb-0" role="alert">{{ passwordError() }}</div> }
+          <button class="btn btn-primary align-self-end" [disabled]="busy() || !newPassword()">{{ i18n.t('save') }}</button>
+        </form>
+      </div>
     </div>
   `,
 })

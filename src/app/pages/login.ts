@@ -9,25 +9,31 @@ import { I18n } from '../core/i18n';
   selector: 'app-login',
   imports: [FormsModule],
   template: `
-    <main class="login">
-      <form class="card stack" (ngSubmit)="submit()">
-        <img src="logo.png" alt="" width="120" height="72" />
-        <h1>{{ i18n.t('appName') }}</h1>
-        <label class="field">
-          {{ i18n.t('identifier') }}
-          <input name="identifier" [(ngModel)]="identifier" autocomplete="username" dir="auto" required />
-        </label>
-        <label class="field">
-          {{ i18n.t('password') }}
-          <input name="password" type="password" [(ngModel)]="password" autocomplete="current-password" required />
-        </label>
-        @if (error()) {
-          <p class="error" role="alert">{{ error() }}</p>
-        }
-        <button class="primary" [disabled]="busy()">{{ i18n.t('signIn') }}</button>
-        <button type="button" class="link" (click)="i18n.toggle()">{{ i18n.language() === 'ar' ? 'English' : 'العربية' }}</button>
-      </form>
-    </main>
+    <div class="login">
+      <div class="login-brand"><img src="logo.png" alt="" width="360" height="215" /></div>
+      <main>
+        <form class="vstack gap-3" (ngSubmit)="submit()">
+          <img class="d-lg-none align-self-center" src="logo.png" alt="" width="120" height="72" />
+          <h1 class="h3 mb-2">{{ i18n.t('appName') }}</h1>
+          <div>
+            <label class="form-label" for="identifier">{{ i18n.t('identifier') }}</label>
+            <input id="identifier" name="identifier" class="form-control form-control-lg" [(ngModel)]="identifier" autocomplete="username" dir="auto" required />
+          </div>
+          <div>
+            <label class="form-label" for="password">{{ i18n.t('password') }}</label>
+            <input id="password" name="password" type="password" class="form-control form-control-lg" [(ngModel)]="password" autocomplete="current-password" required />
+          </div>
+          @if (error()) {
+            <div class="alert alert-danger mb-0" role="alert">{{ error() }}</div>
+          }
+          <button class="btn btn-primary btn-lg" [disabled]="busy()">
+            @if (busy()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+            {{ i18n.t('signIn') }}
+          </button>
+          <button type="button" class="btn btn-link" (click)="i18n.toggle()">{{ i18n.language() === 'ar' ? 'English' : 'العربية' }}</button>
+        </form>
+      </main>
+    </div>
   `,
 })
 export class LoginPage {

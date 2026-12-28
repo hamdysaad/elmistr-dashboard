@@ -15,49 +15,54 @@ import { Toast } from '../core/toast';
   imports: [FormsModule, TextKeyPipe],
   template: `
     <dialog #box aria-labelledby="user-dialog-title">
-      <form class="stack" (ngSubmit)="save()" novalidate>
-        <h2 id="user-dialog-title">{{ i18n.t(user() ? 'editUser' : 'addUser') }}</h2>
-        @if (canEditProfile()) {
-          <label class="field">
-            {{ i18n.t('name') }}
-            <input name="fullName" [(ngModel)]="fullName" dir="auto" autocomplete="off" />
-            @if (fields()['fullName']; as text) { <span class="error">{{ text }}</span> }
-          </label>
-          <label class="field">
-            {{ i18n.t('email') }}
-            <input name="email" type="email" [(ngModel)]="email" dir="ltr" autocomplete="off" />
-            @if (fields()['email']; as text) { <span class="error">{{ text }}</span> }
-          </label>
-          <label class="field">
-            {{ i18n.t('phone') }}
-            <input name="phone" type="tel" [(ngModel)]="phone" dir="ltr" autocomplete="off" />
-            @if (fields()['phone']; as text) { <span class="error">{{ text }}</span> }
-          </label>
-          @if (!user()) {
-            <p class="muted">{{ i18n.t('emailOrPhone') }}</p>
-            <label class="field">
-              {{ i18n.t('password') }}
-              <input name="password" type="password" [(ngModel)]="password" autocomplete="new-password" />
-              <span class="muted">{{ i18n.t('passwordHint') }}</span>
-              @if (fields()['password']; as text) { <span class="error">{{ text }}</span> }
-            </label>
-          }
-        }
-        @if (canEditRoles()) {
-          <fieldset>
-            <legend>{{ i18n.t('roles') }}</legend>
-            @for (role of grantable(); track role) {
-              <label class="check">
-                <input type="checkbox" [name]="role" [checked]="roles().includes(role)" (change)="toggle(role)" />
-                {{ i18n.t('role.' + role | textKey) }}
-              </label>
+      <form (ngSubmit)="save()" novalidate>
+        <div class="vstack gap-3 p-4">
+          <h2 id="user-dialog-title" class="h5 mb-0">{{ i18n.t(user() ? 'editUser' : 'addUser') }}</h2>
+          @if (canEditProfile()) {
+            <div>
+              <label class="form-label" for="user-fullName">{{ i18n.t('name') }}</label>
+              <input id="user-fullName" name="fullName" class="form-control" [class.is-invalid]="fields()['fullName']" [(ngModel)]="fullName" dir="auto" autocomplete="off" />
+              @if (fields()['fullName']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+            </div>
+            <div>
+              <label class="form-label" for="user-email">{{ i18n.t('email') }}</label>
+              <input id="user-email" name="email" type="email" class="form-control" [class.is-invalid]="fields()['email']" [(ngModel)]="email" dir="ltr" autocomplete="off" />
+              @if (fields()['email']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+            </div>
+            <div>
+              <label class="form-label" for="user-phone">{{ i18n.t('phone') }}</label>
+              <input id="user-phone" name="phone" type="tel" class="form-control" [class.is-invalid]="fields()['phone']" [(ngModel)]="phone" dir="ltr" autocomplete="off" />
+              @if (fields()['phone']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+              @if (!user()) { <div class="form-text">{{ i18n.t('emailOrPhone') }}</div> }
+            </div>
+            @if (!user()) {
+              <div>
+                <label class="form-label" for="user-password">{{ i18n.t('password') }}</label>
+                <input id="user-password" name="password" type="password" class="form-control" [class.is-invalid]="fields()['password']" [(ngModel)]="password" autocomplete="new-password" />
+                @if (fields()['password']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+                @else { <div class="form-text">{{ i18n.t('passwordHint') }}</div> }
+              </div>
             }
-          </fieldset>
-        }
-        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-        <div class="buttons">
-          <button type="button" (click)="box.close()">{{ i18n.t('cancel') }}</button>
-          <button class="primary" [disabled]="busy()">{{ i18n.t('save') }}</button>
+          }
+          @if (canEditRoles()) {
+            <fieldset>
+              <legend class="form-label fs-6">{{ i18n.t('roles') }}</legend>
+              <div class="d-flex flex-wrap gap-2">
+                @for (role of grantable(); track role) {
+                  <input type="checkbox" class="btn-check" [id]="'role-' + role" [name]="role" [checked]="roles().includes(role)" (change)="toggle(role)" />
+                  <label class="btn btn-choice" [attr.for]="'role-' + role">
+                    <i class="bi" [class.bi-check-lg]="roles().includes(role)" [class.bi-plus-lg]="!roles().includes(role)" aria-hidden="true"></i>
+                    {{ i18n.t('role.' + role | textKey) }}
+                  </label>
+                }
+              </div>
+            </fieldset>
+          }
+          @if (error()) { <div class="alert alert-danger mb-0" role="alert">{{ error() }}</div> }
+        </div>
+        <div class="dialog-footer">
+          <button type="button" class="btn btn-outline-secondary" (click)="box.close()">{{ i18n.t('cancel') }}</button>
+          <button class="btn btn-primary" [disabled]="busy()">{{ i18n.t('save') }}</button>
         </div>
       </form>
     </dialog>

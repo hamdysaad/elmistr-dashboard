@@ -13,7 +13,8 @@ const en = {
   myAccount: 'My account',
   search: 'Search by name, email or phone',
   allRoles: 'All roles',
-  allStatuses: 'All statuses',
+  all: 'All',
+  menu: 'Menu',
   addUser: 'Add user',
   editUser: 'Edit user',
   name: 'Full name',
@@ -89,7 +90,8 @@ const ar: Record<TextKey, string> = {
   myAccount: 'حسابي',
   search: 'ابحث بالاسم أو البريد أو الهاتف',
   allRoles: 'كل الأدوار',
-  allStatuses: 'كل الحالات',
+  all: 'الكل',
+  menu: 'القائمة',
   addUser: 'إضافة مستخدم',
   editUser: 'تعديل المستخدم',
   name: 'الاسم الكامل',
@@ -160,6 +162,9 @@ export class I18n {
       const language = this.language();
       document.documentElement.lang = language;
       document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+      const bootstrap = document.querySelector<HTMLLinkElement>('#bootstrap');
+      const stylesheet = language === 'ar' ? 'bootstrap-rtl.css' : 'bootstrap.css';
+      if (bootstrap && bootstrap.getAttribute('href') !== stylesheet) bootstrap.setAttribute('href', stylesheet);
       document.title = this.t('appName');
       localStorage.setItem(STORAGE_KEY, language);
     });
