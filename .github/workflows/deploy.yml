@@ -1,0 +1,50 @@
+# Tests every push to dev, then deploys it. Server setup: deploy/README.md in elmistr-backend.
+# The "dev" environment holds DEPLOY_HOST, DEPLOY_SSH_KEY and DEPLOY_HOST_KEY (secrets) and DEPLOY_URL (variable).
+name: Deploy
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref_name == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: dev
+      url: ${{ vars.DEPLOY_URL }}
+    env:
+      NG_CLI_ANALYTICS: 'false'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      # npm 10 cannot resolve these dependencies.
+      - run: npx -y npm@11 ci
+      - run: npx ng test --watch=false
+      - run: npx ng build
+      - name: Deploy
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/deploy_key
+          echo "$HOST_KEY" > ~/.ssh/known_hosts
+          tar -czf - -C dist/elmistrDashboard/browser . \
+            | ssh -i ~/.ssh/deploy_key "elmistr-deploy@$HOST" "deploy web $GITHUB_SHA"
+      - name: Check the public address
+        run: curl -fsS --retry 3 --max-time 15 "${{ vars.DEPLOY_URL }}/" | grep -q '<app-root'
