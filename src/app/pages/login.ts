@@ -1,13 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ApiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   template: `
     <div class="login">
       <div class="login-brand"><img src="logo.png" alt="" width="360" height="215" /></div>
@@ -30,6 +30,7 @@ import { I18n } from '../core/i18n';
             @if (busy()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
             {{ i18n.t('signIn') }}
           </button>
+          <a class="btn btn-link" routerLink="/forgot-password">{{ i18n.t('forgotPassword') }}</a>
           <button type="button" class="btn btn-link" (click)="i18n.toggle()">{{ i18n.language() === 'ar' ? 'English' : 'العربية' }}</button>
         </form>
       </main>

@@ -47,6 +47,18 @@ export class Api {
   changePassword(currentPassword: string | null, newPassword: string): Observable<void> {
     return this.http.put<void>('/api/me/password', { currentPassword, newPassword });
   }
+
+  forgotPassword(identifier: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>('/api/auth/forgot-password', { identifier });
+  }
+
+  verifyResetCode(identifier: string, code: string): Observable<{ resetToken: string }> {
+    return this.http.post<{ resetToken: string }>('/api/auth/verify-reset-code', { identifier, code });
+  }
+
+  resetPassword(resetToken: string, newPassword: string): Observable<void> {
+    return this.http.post<void>('/api/auth/reset-password', { resetToken, newPassword });
+  }
 }
 
 export interface ApiError {

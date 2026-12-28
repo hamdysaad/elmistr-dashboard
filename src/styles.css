@@ -120,6 +120,7 @@ dialog .dialog-footer { position: sticky; bottom: 0; }
 .login main { display: grid; place-items: center; padding: 2rem 1.25rem; }
 .login form { width: min(23rem, 100%); align-self: center; }
 .login-brand { display: none; }
+.reset-code { text-align: center; letter-spacing: 0.4em; }
 
 .shell { display: grid; grid-template-columns: 16.5rem minmax(0, 1fr); min-height: 100dvh; }
 .shell > main { padding: 2rem; min-width: 0; }

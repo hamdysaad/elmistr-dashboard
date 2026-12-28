@@ -4,6 +4,7 @@ import { Auth, requires, signedIn, signedOut } from './core/auth';
 
 export const routes: Routes = [
   { path: 'login', canActivate: [signedOut], loadComponent: () => import('./pages/login').then((m) => m.LoginPage) },
+  { path: 'forgot-password', canActivate: [signedOut], loadComponent: () => import('./pages/forgot-password').then((m) => m.ForgotPasswordPage) },
   {
     path: '',
     canActivate: [signedIn],
