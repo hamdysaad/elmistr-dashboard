@@ -1,0 +1,96 @@
+<header class="page-header">
+  <h1>{{ i18n.t('users') }}</h1>
+  @if (auth.can('USER_CREATE')) {
+    <button class="primary" (click)="dialog().open(null)">{{ i18n.t('addUser') }}</button>
+  }
+</header>
+
+<div class="filters">
+  <input type="search" [value]="q() ?? ''" (input)="searchLater($event)" [placeholder]="i18n.t('search')" [attr.aria-label]="i18n.t('search')" dir="auto" />
+  <select [value]="role() ?? ''" (change)="filter({ role: selected($event) })" [attr.aria-label]="i18n.t('roles')">
+    <option value="" [selected]="!role()">{{ i18n.t('allRoles') }}</option>
+    @for (option of roles; track option) {
+      <option [value]="option" [selected]="option === role()">{{ i18n.t('role.' + option | textKey) }}</option>
+    }
+  </select>
+  <select [value]="status() ?? ''" (change)="filter({ status: selected($event) })" [attr.aria-label]="i18n.t('status')">
+    <option value="" [selected]="!status()">{{ i18n.t('allStatuses') }}</option>
+    @for (option of statuses; track option) {
+      <option [value]="option" [selected]="option === status()">{{ i18n.t('status.' + option | textKey) }}</option>
+    }
+  </select>
+</div>
+
+@if (users.error(); as error) {
+  <div class="card empty" role="alert">
+    <p class="error">{{ errors.read(error).message }}</p>
+    <button (click)="users.reload()">{{ i18n.t('retry') }}</button>
+  </div>
+} @else if (!users.hasValue()) {
+  <p class="empty">{{ i18n.t('loading') }}</p>
+} @else if (users.value().items.length === 0) {
+  <div class="card empty">
+    <h2>{{ i18n.t('noUsers') }}</h2>
+    <p>{{ i18n.t('noUsersHint') }}</p>
+    <button (click)="filter({ q: null, role: null, status: null })">{{ i18n.t('clearFilters') }}</button>
+  </div>
+} @else {
+  <div class="card table-card">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{{ i18n.t('name') }}</th>
+          <th scope="col">{{ i18n.t('email') }}</th>
+          <th scope="col">{{ i18n.t('phone') }}</th>
+          <th scope="col">{{ i18n.t('roles') }}</th>
+          <th scope="col">{{ i18n.t('status') }}</th>
+          <th scope="col">{{ i18n.t('joined') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (user of users.value().items; track user.id) {
+          <tr>
+            <td><bdi>{{ user.fullName }}</bdi>@if (isMe(user)) {<span class="muted">&ngsp;({{ i18n.t('you') }})</span> }</td>
+            <td><bdi dir="ltr">{{ user.email ?? '–' }}</bdi></td>
+            <td class="nowrap"><bdi dir="ltr">{{ user.phone ?? '–' }}</bdi></td>
+            <td>{{ roleNames(user) }}</td>
+            <td><span class="badge" [attr.data-status]="user.status">{{ i18n.t('status.' + user.status | textKey) }}</span></td>
+            <td class="nowrap">{{ i18n.date(user.createdAt) }}</td>
+            <td class="actions">
+              @if (canChangeStatus(user)) {
+                @switch (user.status) {
+                  @case ('ACTIVE') { <button (click)="askToSuspend(user)">{{ i18n.t('suspend') }}</button> }
+                  @case ('PENDING_APPROVAL') { <button class="primary" [disabled]="busy()" (click)="setStatus(user, 'ACTIVE')">{{ i18n.t('approve') }}</button> }
+                  @case ('SUSPENDED') { <button [disabled]="busy()" (click)="setStatus(user, 'ACTIVE')">{{ i18n.t('reactivate') }}</button> }
+                }
+              }
+              @if (canEdit(user)) {
+                <button (click)="dialog().open(user)">{{ i18n.t('edit') }}</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (users.value().totalPages > 1) {
+    <nav class="pager">
+      <button [disabled]="pageNumber() === 0" (click)="goTo(pageNumber() - 1)">{{ i18n.t('previous') }}</button>
+      <span>{{ i18n.t('page') }} {{ pageNumber() + 1 }} {{ i18n.t('of') }} {{ users.value().totalPages }}</span>
+      <button [disabled]="pageNumber() + 1 >= users.value().totalPages" (click)="goTo(pageNumber() + 1)">{{ i18n.t('next') }}</button>
+    </nav>
+  }
+}
+
+<app-user-dialog (saved)="users.reload()" />
+
+<dialog #confirm class="stack" aria-labelledby="suspend-title" (close)="suspending.set(null)">
+  <h2 id="suspend-title">{{ i18n.t('suspendQuestion') }}</h2>
+  <p><strong><bdi>{{ suspending()?.fullName }}</bdi></strong></p>
+  <p>{{ i18n.t('suspendExplain') }}</p>
+  <div class="buttons">
+    <button (click)="confirm.close()">{{ i18n.t('cancel') }}</button>
+    <button class="danger" [disabled]="busy()" (click)="suspend()">{{ i18n.t('suspend') }}</button>
+  </div>
+</dialog>
