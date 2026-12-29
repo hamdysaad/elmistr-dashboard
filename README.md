@@ -3,7 +3,7 @@
 Admin panel for `elmistrBackend`, in English and Arabic.
 
     npx npm@11 install   # npm 10 cannot resolve these dependencies
-    npm start            # http://localhost:4200, needs the backend on http://localhost:8080
+    npm start            # http://localhost:4200, needs the backend on http://localhost:8081
     npm test
     npm run build        # output in dist/
 
