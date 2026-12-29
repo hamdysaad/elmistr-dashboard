@@ -1,0 +1,142 @@
+<app-back-link list="/centers">{{ i18n.t('centers') }}</app-back-link>
+
+@if (loaded.hasValue()) {
+  @let center = loaded.value();
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <h1 class="h3 mb-0"><bdi>{{ center.name }}</bdi></h1>
+    <div class="d-flex flex-wrap gap-2">
+      @if (auth.can('CENTER_DELETE')) { <button class="btn btn-outline-secondary" (click)="confirm.showModal()">{{ i18n.t('delete') }}</button> }
+      @if (auth.can('CENTER_STATUS_UPDATE')) {
+        <button class="btn" [class.btn-outline-secondary]="center.active" [class.btn-primary]="!center.active" [disabled]="busy()" (click)="setActive(!center.active)">{{ i18n.t(center.active ? 'deactivate' : 'activate') }}</button>
+      }
+      @if (auth.can('CENTER_UPDATE')) { <button class="btn btn-outline-secondary" (click)="dialog().open(center)">{{ i18n.t('edit') }}</button> }
+    </div>
+  </header>
+
+  @if (!center.active) { <div class="alert alert-warning">{{ i18n.t('inactiveHint') }}</div> }
+
+  <div class="vstack gap-4">
+    <section class="card p-4">
+      <h2 class="h5 mb-3">{{ i18n.t('details') }}</h2>
+      <dl class="details">
+        <div><dt>{{ i18n.t('address') }}</dt><dd><bdi>{{ center.address ?? '–' }}</bdi></dd></div>
+        <div>
+          <dt>{{ i18n.t('location') }}</dt>
+          <dd>
+            @if (center.lat !== null) {
+              <a [href]="'https://www.google.com/maps/search/?api=1&query=' + center.lat + ',' + center.lng" target="_blank" rel="noopener noreferrer" [title]="i18n.t('openMap')"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i><bdi dir="ltr">{{ center.lat }}, {{ center.lng }}</bdi></a>
+            } @else { – }
+          </dd>
+        </div>
+        <div><dt>{{ i18n.t('teachers') }}</dt><dd>{{ center.teacherCount }}</dd></div>
+        <div><dt>{{ i18n.t('students') }}</dt><dd>{{ center.studentCount }}</dd></div>
+        <div><dt>{{ i18n.t('active') }}</dt><dd>{{ i18n.t(center.active ? 'yes' : 'no') }}</dd></div>
+        @if (!auth.can('AUDIT_READ')) {
+          <div><dt>{{ i18n.t('added') }}</dt><dd>{{ i18n.date(center.createdAt) }}</dd></div>
+          <div><dt>{{ i18n.t('lastChanged') }}</dt><dd>{{ i18n.date(center.updatedAt) }}</dd></div>
+        }
+      </dl>
+      <app-audit-details class="d-block mt-3" kind="CENTER" [id]="center.id" [version]="center" />
+    </section>
+
+    <app-center-media-card [center]="center" [editable]="auth.can('CENTER_MEDIA_UPDATE')" (changed)="loaded.reload()" />
+
+    @if (auth.can('USER_READ')) {
+      <section class="card">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-4 pb-3">
+          <h2 class="h5 mb-0">{{ i18n.t('teachers') }}</h2>
+          @if (!auth.can('CENTER_TEACHER_UPDATE')) {}
+          @else if (center.active) { <button class="btn btn-sm btn-primary" [disabled]="busy()" (click)="picker().open()">{{ i18n.t('addTeacher') }}</button> }
+          @else { <span class="text-secondary">{{ i18n.t('centerOff') }}</span> }
+        </div>
+        @if (teachers.hasValue()) {
+          @let result = teachers.value();
+          @if (result.items.length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noTeachers') }}</p> }
+          @else {
+            <div class="table-responsive border-top">
+              <table class="table align-middle mb-0">
+                <tbody>
+                  @for (teacher of result.items; track teacher.id) {
+                    <tr>
+                      <td>
+                        <div class="d-flex align-items-center gap-3">
+                          <app-avatar [name]="teacher.fullName" />
+                          <div>
+                            <a class="row-link fw-medium" [routerLink]="['/users', teacher.id]"><bdi>{{ teacher.fullName }}</bdi></a>
+                            <div class="small text-secondary"><bdi dir="ltr">{{ teacher.phone ?? teacher.email }}</bdi></div>
+                          </div>
+                        </div>
+                      </td>
+                      <td><span class="status" [attr.data-status]="teacher.status">{{ i18n.t('status.' + teacher.status | textKey) }}</span></td>
+                      <td class="text-nowrap text-end">
+                        @if (auth.can('CENTER_TEACHER_UPDATE')) { <button class="btn btn-sm btn-quiet" [disabled]="busy()" (click)="remove(teacher.id)">{{ i18n.t('remove') }}</button> }
+                        <a class="btn btn-sm btn-outline-secondary ms-2" [routerLink]="['/users', teacher.id]">{{ i18n.t('details') }}</a>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <app-pager [page]="page()" [totalPages]="result.totalPages" (go)="page.set($event)" />
+          }
+        } @else { <app-load-state [error]="teachers.error()" (retry)="teachers.reload()" /> }
+      </section>
+    }
+
+    @if (auth.can('MEMBERSHIP_READ')) { <app-students-card of="centers" [id]="center.id" /> }
+
+    @if (auth.can('CENTER_ACCOUNT_READ')) {
+      <section class="card">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-4 pb-3">
+          <div>
+            <h2 class="h5 mb-0">{{ i18n.t('centerLogins') }}</h2>
+            <div class="small text-secondary">{{ i18n.t('centerLoginsHint') }}</div>
+          </div>
+          @if (auth.can('CENTER_ACCOUNT_CREATE')) { <button class="btn btn-sm btn-outline-secondary" (click)="loginDialog().open(null)">{{ i18n.t('addLogin') }}</button> }
+        </div>
+        @if (accounts.hasValue()) {
+          @if (accounts.value().length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noLogins') }}</p> }
+          @else {
+            <div class="table-responsive border-top">
+              <table class="table align-middle mb-0">
+                <tbody>
+                  @for (account of accounts.value(); track account.id) {
+                    <tr>
+                      <td>
+                        <a class="row-link fw-medium" [routerLink]="['/users', account.id]"><bdi>{{ account.fullName }}</bdi></a>
+                        <div class="small text-secondary"><bdi dir="ltr">{{ account.email ?? account.phone }}</bdi></div>
+                      </td>
+                      <td><span class="status" [attr.data-status]="account.status">{{ i18n.t('status.' + account.status | textKey) }}</span></td>
+                      <td class="text-nowrap text-end">
+                        @if (auth.can('CENTER_ACCOUNT_PASSWORD')) { <button class="btn btn-sm btn-quiet" (click)="passwordDialog().open(account)">{{ i18n.t('resetPassword') }}</button> }
+                        <a class="btn btn-sm btn-outline-secondary ms-2" [routerLink]="['/users', account.id]">{{ i18n.t('details') }}</a>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        } @else { <app-load-state [error]="accounts.error()" (retry)="accounts.reload()" /> }
+      </section>
+    }
+  </div>
+} @else {
+  <div class="card"><app-load-state [error]="loaded.error()" (retry)="loaded.reload()" /></div>
+}
+
+<app-center-dialog (saved)="loaded.reload()" />
+<app-password-dialog [centerId]="id()" />
+<app-user-dialog [centerId]="id()" (saved)="accounts.reload()" />
+<app-picker-dialog [heading]="i18n.t('addTeacher')" [placeholder]="i18n.t('search')" [search]="searchTeachers" [taken]="takenIds()" (picked)="add($event)" />
+
+<dialog #confirm aria-labelledby="delete-title">
+  <div class="p-4">
+    <h2 id="delete-title" class="h5">{{ i18n.t('deleteQuestion') }}</h2>
+    <p class="text-secondary mb-0">{{ i18n.t('deleteCenterExplain') }}</p>
+  </div>
+  <div class="dialog-footer">
+    <button class="btn btn-outline-secondary" (click)="confirm.close()">{{ i18n.t('cancel') }}</button>
+    <button class="btn btn-danger" [disabled]="busy()" (click)="delete()">{{ i18n.t('delete') }}</button>
+  </div>
+</dialog>

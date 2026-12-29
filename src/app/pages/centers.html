@@ -1,0 +1,67 @@
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <h1 class="h3 mb-0">{{ i18n.t('centers') }}</h1>
+  @if (auth.can('CENTER_CREATE')) {<button class="btn btn-primary" (click)="dialog().open(null)"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i>{{ i18n.t('addCenter') }}</button>}
+</header>
+
+<div class="card">
+  <div class="d-flex flex-wrap gap-3 p-3 border-bottom">
+    <div class="status-tabs" role="group" [attr.aria-label]="i18n.t('status')">
+      @for (option of [null, 'true', 'false']; track option) {
+        <button [class.active]="option === (active() ?? null)" [attr.aria-pressed]="option === (active() ?? null)" (click)="filter({ active: option })">{{ i18n.t(option === null ? 'all' : option === 'true' ? 'active' : 'notActive') }}</button>
+      }
+    </div>
+    <div class="search flex-grow-1">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" class="form-control" [value]="q() ?? ''" (input)="searchLater($event)" [placeholder]="i18n.t('searchCenters')" [attr.aria-label]="i18n.t('searchCenters')" dir="auto" />
+    </div>
+  </div>
+
+  @if (centers.error()) {
+    <app-load-state [error]="centers.error()" (retry)="centers.reload()" />
+  } @else if (shown(); as result) {
+    @if (result.totalItems === 0) {
+      <div class="empty">
+        <i class="bi bi-building" aria-hidden="true"></i>
+        <h2 class="h5 mb-0">{{ i18n.t(q() || active() ? 'noResults' : 'noCenters') }}</h2>
+        @if (q() || active()) { <button class="btn btn-outline-secondary" (click)="filter({ q: null, active: null, sort: null })">{{ i18n.t('clearFilters') }}</button> }
+      </div>
+    } @else {
+      <div class="table-responsive" [class.refreshing]="centers.isLoading()" [attr.aria-busy]="centers.isLoading()">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th appSort="name" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('centerName') }}</th>
+              <th appSort="teacherCount" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('teachers') }}</th>
+              <th appSort="createdAt" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('added') }}</th>
+              <th scope="col">{{ i18n.t('active') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (center of result.items; track center.id) {
+              <tr>
+                <td>
+                  <a class="row-link fw-medium" [routerLink]="['/centers', center.id]"><bdi>{{ center.name }}</bdi></a>
+                  <div class="small text-secondary"><bdi>{{ center.address }}</bdi></div>
+                </td>
+                <td>{{ center.teacherCount }}</td>
+                <td class="text-nowrap text-secondary">{{ i18n.date(center.createdAt) }}</td>
+                <td>
+                  <div class="form-switch">
+                    <input type="checkbox" class="form-check-input" [checked]="center.active" [disabled]="busy() || !auth.can('CENTER_STATUS_UPDATE')" (change)="setActive(center, $event)" [attr.aria-label]="i18n.t('active') + ': ' + center.name" />
+                  </div>
+                </td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" [routerLink]="['/centers', center.id]">{{ i18n.t('details') }}</a></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager [page]="pageNumber()" [totalPages]="result.totalPages" [total]="result.totalItems" [size]="result.size" (go)="goTo($event)" (sizeChange)="resize($event)" />
+    }
+  } @else {
+    <app-load-state />
+  }
+</div>
+
+<app-center-dialog (saved)="centers.reload()" />

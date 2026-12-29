@@ -82,6 +82,16 @@ describe('Auth', () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  it('lets teachers and centers in, to their own pages', async () => {
+    for (const [role, home] of [['TEACHER', '/my-students'], ['CENTER', '/my-center']] as const) {
+      const done = auth.signIn('own@b.test', 'password');
+      const { user, tokens } = reply(1, role === 'CENTER' ? ['MY_STUDENTS_READ', 'MY_CENTER_READ'] : ['MY_STUDENTS_READ']);
+      server.expectOne('/api/auth/login').flush({ user: { ...user, roles: [role] }, tokens });
+      expect(await done).toBe(true);
+      expect(auth.homeUrl()).toBe(home);
+    }
+  });
+
   it('turns away accounts with no admin permissions', async () => {
     const done = auth.signIn('student@b.test', 'password');
     server.expectOne('/api/auth/login').flush(reply(1, []));

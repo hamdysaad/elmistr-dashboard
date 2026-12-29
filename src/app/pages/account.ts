@@ -16,10 +16,17 @@ import { Toast } from '../core/toast';
       <div class="col-xl-6">
         <form class="card vstack gap-3 p-4" (ngSubmit)="saveProfile()" novalidate>
           <h2 class="h5 mb-0">{{ i18n.t('profile') }}</h2>
-          <div>
-            <label class="form-label" for="fullName">{{ i18n.t('name') }}</label>
-            <input id="fullName" name="fullName" class="form-control" [class.is-invalid]="fields()['fullName']" [(ngModel)]="fullName" dir="auto" autocomplete="name" />
-            @if (fields()['fullName']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label" for="firstName">{{ i18n.t('firstName') }}</label>
+              <input id="firstName" name="firstName" class="form-control" [class.is-invalid]="fields()['firstName']" [(ngModel)]="firstName" dir="auto" autocomplete="given-name" />
+              @if (fields()['firstName']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="lastName">{{ i18n.t('lastName') }}</label>
+              <input id="lastName" name="lastName" class="form-control" [class.is-invalid]="fields()['lastName']" [(ngModel)]="lastName" dir="auto" autocomplete="family-name" />
+              @if (fields()['lastName']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+            </div>
           </div>
           <div>
             <label class="form-label" for="email">{{ i18n.t('email') }}</label>
@@ -28,7 +35,8 @@ import { Toast } from '../core/toast';
           </div>
           <div>
             <label class="form-label" for="phone">{{ i18n.t('phone') }}</label>
-            <input id="phone" name="phone" type="tel" class="form-control" [(ngModel)]="phone" dir="ltr" autocomplete="tel" />
+            <input id="phone" name="phone" type="tel" class="form-control" [(ngModel)]="phone" [disabled]="!mayChangePhone" dir="ltr" autocomplete="tel" />
+            @if (!mayChangePhone) { <div class="form-text">{{ i18n.t('phoneLocked') }}</div> }
           </div>
           @if (profileError()) { <div class="alert alert-danger mb-0" role="alert">{{ profileError() }}</div> }
           <button class="btn btn-primary align-self-end" [disabled]="busy()">{{ i18n.t('save') }}</button>
@@ -63,8 +71,11 @@ export class AccountPage {
   private readonly errors = inject(ApiErrors);
   private readonly toast = inject(Toast);
 
+  /** Everyone else confirms a new number with a code, in the app. */
+  protected readonly mayChangePhone = this.auth.hasRole('ADMIN', 'SUPER_ADMIN');
   protected readonly hasPassword = this.auth.user()?.hasPassword ?? true;
-  protected readonly fullName = signal(this.auth.user()?.fullName ?? '');
+  protected readonly firstName = signal(this.auth.user()?.firstName ?? '');
+  protected readonly lastName = signal(this.auth.user()?.lastName ?? '');
   protected readonly email = signal(this.auth.user()?.email ?? '');
   protected readonly phone = signal(this.auth.user()?.phone ?? '');
   protected readonly currentPassword = signal('');
@@ -78,7 +89,7 @@ export class AccountPage {
     const user = this.auth.user();
     if (!user) return;
     await this.run(this.profileError, async () => {
-      const changes = changedFields(user, { fullName: this.fullName(), email: this.email(), phone: this.phone() });
+      const changes = changedFields(user, { firstName: this.firstName(), lastName: this.lastName(), email: this.email(), phone: this.phone() });
       const updated = await firstValueFrom(this.api.updateMe(changes));
       this.auth.user.set(updated);
       this.phone.set(updated.phone ?? '');

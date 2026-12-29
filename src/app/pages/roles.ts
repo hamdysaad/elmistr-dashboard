@@ -4,13 +4,14 @@ import { firstValueFrom } from 'rxjs';
 import { Api, ApiErrors } from '../core/api';
 import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
-import { PERMISSIONS, Permission, Role } from '../core/models';
+import { PERMISSION_GROUPS, Permission, Role, appliesTo } from '../core/models';
 import { TextKeyPipe } from '../core/text-key.pipe';
 import { Toast } from '../core/toast';
+import { AuditDetails } from './audit-details';
 
 @Component({
   selector: 'app-roles',
-  imports: [TextKeyPipe],
+  imports: [AuditDetails, TextKeyPipe],
   template: `
     <h1 class="h3 mb-1">{{ i18n.t('rolesAndPermissions') }}</h1>
     <p class="text-secondary mb-4">{{ i18n.t(auth.can('ROLE_UPDATE') ? 'permissionsHint' : 'readOnly') }}</p>
@@ -36,11 +37,14 @@ import { Toast } from '../core/toast';
               </tr>
             </thead>
             <tbody>
-              @for (permission of permissions; track permission) {
+              @for (group of groups; track group.name) {
+              <tr class="group"><th scope="rowgroup" [attr.colspan]="roles().length + 1">{{ i18n.t(group.name) }}</th></tr>
+              @for (permission of group.permissions; track permission) {
                 <tr>
                   <th scope="row">{{ i18n.t('permission.' + permission | textKey) }}</th>
                   @for (role of roles(); track role.name) {
                     <td>
+                      @if (appliesTo(permission, role.name)) {
                       <div class="form-switch">
                         <input
                           type="checkbox"
@@ -51,11 +55,21 @@ import { Toast } from '../core/toast';
                           (change)="toggle(role, permission)"
                         />
                       </div>
+                      } @else { <span class="text-secondary" aria-hidden="true">–</span> }
                     </td>
                   }
                 </tr>
               }
+              }
             </tbody>
+            @if (auth.can('AUDIT_READ')) {
+              <tfoot>
+                <tr>
+                  <th scope="row">{{ i18n.t('lastChanged') }}</th>
+                  @for (role of roles(); track role.name) { <td><app-audit-details kind="ROLE" [id]="role.id" [version]="loaded.value()" [changeOnly]="true" /></td> }
+                </tr>
+              </tfoot>
+            }
           </table>
         </div>
         @if (auth.can('ROLE_UPDATE')) {
@@ -75,7 +89,8 @@ export class RolesPage {
   private readonly api = inject(Api);
   private readonly toast = inject(Toast);
 
-  protected readonly permissions = PERMISSIONS;
+  protected readonly groups = PERMISSION_GROUPS;
+  protected readonly appliesTo = appliesTo;
   protected readonly loaded = rxResource({ stream: () => this.api.roles() });
   /** What is ticked on screen, starting from what was loaded. */
   protected readonly roles = linkedSignal<Role[]>(() => (this.loaded.hasValue() ? this.loaded.value() : []));

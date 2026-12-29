@@ -23,10 +23,29 @@ import { I18n } from '../core/i18n';
           <nav (click)="menuOpen.set(false)">
             @if (auth.can('USER_READ')) {
               <a routerLink="/users" [class.active]="section() === 'users'" [attr.aria-current]="section() === 'users' ? 'page' : null"><i class="bi bi-people" aria-hidden="true"></i>{{ i18n.t('users') }}</a>
-              <a routerLink="/users" [queryParams]="{ status: 'PENDING_APPROVAL' }" [class.active]="section() === 'pending'" [attr.aria-current]="section() === 'pending' ? 'page' : null"><i class="bi bi-person-check" aria-hidden="true"></i>{{ i18n.t('pendingApproval') }}</a>
+              <a routerLink="/users" [queryParams]="{ awaiting: true, sort: 'reviewRequestedAt' }" [class.active]="section() === 'pending'" [attr.aria-current]="section() === 'pending' ? 'page' : null"><i class="bi bi-person-check" aria-hidden="true"></i>{{ i18n.t('teachersToReview') }}</a>
+            }
+            @if (auth.can('CHILD_READ')) {
+              <a routerLink="/children" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-backpack2" aria-hidden="true"></i>{{ i18n.t('children') }}</a>
+            }
+            @if (auth.can('CENTER_READ')) {
+              <a routerLink="/centers" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-building" aria-hidden="true"></i>{{ i18n.t('centers') }}</a>
+            }
+            @if (auth.can('GRADE_READ')) {
+              <a routerLink="/grades" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-mortarboard" aria-hidden="true"></i>{{ i18n.t('grades') }}</a>
+            }
+            @if (auth.can('SUBJECT_READ')) {
+              <a routerLink="/subjects" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-book" aria-hidden="true"></i>{{ i18n.t('subjects') }}</a>
             }
             @if (auth.can('ROLE_READ')) {
               <a routerLink="/roles" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-shield-lock" aria-hidden="true"></i>{{ i18n.t('rolesAndPermissions') }}</a>
+            }
+            @if (auth.can('MY_CENTER_READ')) {
+              <a routerLink="/my-center" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-building" aria-hidden="true"></i>{{ i18n.t('myCenter') }}</a>
+              <a routerLink="/my-teachers" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-person-video3" aria-hidden="true"></i>{{ i18n.t('myTeachers') }}</a>
+            }
+            @if (auth.can('MY_STUDENTS_READ')) {
+              <a routerLink="/my-students" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-people" aria-hidden="true"></i>{{ i18n.t('myStudents') }}</a>
             }
             <a routerLink="/account" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-person-gear" aria-hidden="true"></i>{{ i18n.t('myAccount') }}</a>
           </nav>
@@ -50,11 +69,11 @@ export class Shell {
     this.router.events.pipe(filter((event) => event instanceof NavigationEnd), map(() => this.router.url)),
     { initialValue: this.router.url },
   );
-  /** Two links lead to /users, so which one is current depends on the status filter, whatever else is filtered. */
+  /** Two links lead to /users, so which one is current depends on the review filter, whatever else is filtered. */
   protected readonly section = computed(() => {
     const { root, queryParams } = this.router.parseUrl(this.url());
     if (root.children['primary']?.segments[0]?.path !== 'users') return null;
-    return queryParams['status'] === 'PENDING_APPROVAL' ? 'pending' : 'users';
+    return queryParams['awaiting'] ? 'pending' : 'users';
   });
 
   protected readonly auth = inject(Auth);

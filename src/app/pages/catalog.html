@@ -1,0 +1,122 @@
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">{{ i18n.t(kind()) }}</h1>
+    <p class="text-secondary mb-0">{{ i18n.t('catalogHint') }}</p>
+  </div>
+  @if (may('CREATE')) {<button class="btn btn-primary" (click)="open(null)"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i>{{ i18n.t('add.' + kind() | textKey) }}</button>}
+</header>
+
+<div class="card">
+  <div class="d-flex flex-wrap gap-3 p-3 border-bottom">
+    <div class="status-tabs" role="group" [attr.aria-label]="i18n.t('status')">
+      @for (option of [null, 'true', 'false']; track option) {
+        <button [class.active]="option === (active() ?? null)" [attr.aria-pressed]="option === (active() ?? null)" (click)="filter({ active: option })">{{ i18n.t(option === null ? 'all' : option === 'true' ? 'on' : 'off') }}</button>
+      }
+    </div>
+    <div class="search flex-grow-1">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" class="form-control" [value]="q() ?? ''" (input)="searchLater($event)" [placeholder]="i18n.t('searchCatalog')" [attr.aria-label]="i18n.t('searchCatalog')" dir="auto" />
+    </div>
+  </div>
+
+  @if (entries.error()) {
+    <app-load-state [error]="entries.error()" (retry)="entries.reload()" />
+  } @else if (shown(); as result) {
+    @if (result.totalItems === 0) {
+      <div class="empty">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <h2 class="h5 mb-0">{{ i18n.t('noResults') }}</h2>
+        <button class="btn btn-outline-secondary" (click)="filter({ q: null, active: null, sort: null })">{{ i18n.t('clearFilters') }}</button>
+      </div>
+    } @else {
+      <div class="table-responsive" [class.refreshing]="entries.isLoading()" [attr.aria-busy]="entries.isLoading()">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th appSort="sortOrder" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('order') }}</th>
+              <th appSort="nameEn" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('nameEn') }}</th>
+              <th appSort="nameAr" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('nameAr') }}</th>
+              <th appSort="code" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('code') }}</th>
+              <th scope="col">{{ i18n.t('canBeChosen') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of result.items; track item.id) {
+              <tr>
+                <td class="text-secondary">{{ item.sortOrder }}</td>
+                <td class="fw-medium"><bdi>{{ item.nameEn }}</bdi></td>
+                <td class="fw-medium"><bdi>{{ item.nameAr }}</bdi></td>
+                <td><code dir="ltr">{{ item.code }}</code></td>
+                <td>
+                  <div class="form-switch">
+                    <input type="checkbox" class="form-check-input" [checked]="item.active" [disabled]="busy() || !may('UPDATE')" (change)="setActive(item, $event)" [attr.aria-label]="i18n.t('canBeChosen') + ': ' + item.nameEn" />
+                  </div>
+                </td>
+                <td class="text-nowrap text-end">
+                  @if (may('DELETE')) { <button class="btn btn-sm btn-quiet" (click)="askToDelete(item)">{{ i18n.t('delete') }}</button> }
+                  @if (may('UPDATE')) { <button class="btn btn-sm btn-outline-secondary ms-2" (click)="open(item)">{{ i18n.t('edit') }}</button> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager [page]="pageNumber()" [totalPages]="result.totalPages" [total]="result.totalItems" [size]="result.size" (go)="goTo($event)" (sizeChange)="resize($event)" />
+    }
+  } @else {
+    <app-load-state />
+  }
+</div>
+
+<dialog #box aria-labelledby="entry-title">
+  <form (ngSubmit)="save()" novalidate>
+    <div class="vstack gap-3 p-4">
+      <h2 id="entry-title" class="h5 mb-0">{{ i18n.t((entry() ? 'edit.' : 'add.') + kind() | textKey) }}</h2>
+      <div>
+        <label class="form-label" for="entry-nameEn">{{ i18n.t('nameEn') }}</label>
+        <input id="entry-nameEn" name="nameEn" class="form-control" [class.is-invalid]="fields()['nameEn']" [(ngModel)]="nameEn" dir="ltr" autocomplete="off" />
+        @if (fields()['nameEn']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+      </div>
+      <div>
+        <label class="form-label" for="entry-nameAr">{{ i18n.t('nameAr') }}</label>
+        <input id="entry-nameAr" name="nameAr" class="form-control" [class.is-invalid]="fields()['nameAr']" [(ngModel)]="nameAr" dir="rtl" autocomplete="off" />
+        @if (fields()['nameAr']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+      </div>
+      @if (entry()) {
+        <div class="text-secondary">{{ i18n.t('code') }}: <code dir="ltr">{{ code() }}</code></div>
+      } @else {
+        <div>
+          <label class="form-label" for="entry-code">{{ i18n.t('code') }}</label>
+          <input id="entry-code" name="code" class="form-control" [class.is-invalid]="fields()['code']" [(ngModel)]="code" dir="ltr" autocomplete="off" />
+          @if (fields()['code']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+          @else { <div class="form-text">{{ i18n.t('codeHint') }}</div> }
+        </div>
+      }
+      <div>
+        <label class="form-label" for="entry-sortOrder">{{ i18n.t('order') }}</label>
+        <input id="entry-sortOrder" name="sortOrder" class="form-control" [class.is-invalid]="fields()['sortOrder']" [(ngModel)]="sortOrder" type="number" min="0" dir="ltr" autocomplete="off" />
+        @if (fields()['sortOrder']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+        @else { <div class="form-text">{{ i18n.t('orderHint') }}</div> }
+      </div>
+      @if (entry(); as saved) { <app-audit-details [kind]="kind() === 'grades' ? 'GRADE' : 'SUBJECT'" [id]="saved.id" [version]="saved" [links]="false" /> }
+      @if (error()) { <div class="alert alert-danger mb-0" role="alert">{{ error() }}</div> }
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-outline-secondary" (click)="box.close()">{{ i18n.t('cancel') }}</button>
+      <button class="btn btn-primary" [disabled]="busy()">{{ i18n.t('save') }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #confirm aria-labelledby="delete-title">
+  <div class="p-4">
+    <h2 id="delete-title" class="h5">{{ i18n.t('deleteQuestion') }}</h2>
+    <p class="fw-medium mb-2"><bdi>{{ i18n.language() === 'ar' ? entry()?.nameAr : entry()?.nameEn }}</bdi></p>
+    <p class="text-secondary mb-0">{{ i18n.t('deleteExplain') }}</p>
+  </div>
+  <div class="dialog-footer">
+    <button class="btn btn-outline-secondary" (click)="confirm.close()">{{ i18n.t('cancel') }}</button>
+    <button class="btn btn-danger" [disabled]="busy()" (click)="remove()">{{ i18n.t('delete') }}</button>
+  </div>
+</dialog>

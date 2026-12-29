@@ -3,9 +3,17 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, firstValueFrom, from, switchMap, throwError } from 'rxjs';
 import { I18n } from './i18n';
-import { AuthResponse, Permission, User } from './models';
+import { ListMemory } from './list-memory';
+import { AuthResponse, Permission, RoleName, User, appliesTo, isPrivileged } from './models';
 
 const REFRESH_KEY = 'elmistr.refreshToken';
+
+/** An account needs one of these permissions to use the dashboard. The first one it has is its home page. */
+const HOME_PAGES: [Permission, string][] = [
+  ['USER_READ', '/users'], ['ROLE_READ', '/roles'], ['GRADE_READ', '/grades'], ['SUBJECT_READ', '/subjects'],
+  ['CENTER_READ', '/centers'], ['CHILD_READ', '/children'],
+];
+const OWN_HOME_PAGES: [Permission, string][] = [['MY_CENTER_READ', '/my-center'], ['MY_STUDENTS_READ', '/my-students']];
 
 /**
  * The access token stays in memory. The refresh token is in sessionStorage, not localStorage, because it
@@ -15,21 +23,53 @@ const REFRESH_KEY = 'elmistr.refreshToken';
 export class Auth {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly lists = inject(ListMemory);
   private refreshing: Promise<void> | null = null;
 
   accessToken: string | null = null;
   readonly user = signal<User | null>(null);
   readonly isSuperAdmin = computed(() => this.user()?.roles.includes('SUPER_ADMIN') ?? false);
-  readonly homeUrl = computed(() => (this.can('USER_READ') ? '/users' : '/roles'));
+  private readonly ownHome = computed(
+    () => HOME_PAGES.find(([permission]) => this.can(permission))?.[1] ?? OWN_HOME_PAGES.find(([permission]) => this.can(permission))?.[1],
+  );
+  readonly homeUrl = computed(() => this.ownHome() ?? '/account');
 
   can(permission: Permission): boolean {
-    return this.user()?.permissions.includes(permission) ?? false;
+    const user = this.user();
+    return !!user && user.permissions.includes(permission) && user.roles.some((role) => appliesTo(permission, role));
   }
 
-  /** Returns false when the account is valid but has nothing to do in this panel. */
+  hasRole(...roles: RoleName[]): boolean {
+    return roles.some((role) => this.user()?.roles.includes(role));
+  }
+
+  isMe(user: User): boolean {
+    return user.id === this.user()?.id;
+  }
+
+  /** The backend enforces the same rules. These only avoid showing buttons that would fail. */
+  canManage(user: User): boolean {
+    return this.isSuperAdmin() || !isPrivileged(user.roles);
+  }
+
+  /** Everyone may change themselves, but only a super admin changes other admins. */
+  canWith(permission: Permission, user: User): boolean {
+    return this.can(permission) && (this.isMe(user) || this.canManage(user));
+  }
+
+  canEdit(user: User): boolean {
+    if (this.isMe(user)) return this.can('USER_UPDATE');
+    return this.canManage(user) && (this.can('USER_UPDATE') || this.can('USER_ROLE_ASSIGN'));
+  }
+
+  canChangeStatus(user: User): boolean {
+    return !this.isMe(user) && this.canManage(user) && this.can('USER_STATUS_UPDATE');
+  }
+
+  /** Returns false when the account is valid but has nothing to do in this dashboard. */
   async signIn(identifier: string, password: string): Promise<boolean> {
     this.accept(await firstValueFrom(this.http.post<AuthResponse>('/api/auth/login', { identifier, password })));
-    if (this.can('USER_READ') || this.can('ROLE_READ')) return true;
+    if (this.ownHome()) return true;
     this.revokeAndForget();
     return false;
   }
@@ -82,6 +122,7 @@ export class Auth {
   private forget(): void {
     this.accessToken = null;
     sessionStorage.removeItem(REFRESH_KEY);
+    this.lists.clear();
     this.user.set(null);
   }
 }

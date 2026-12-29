@@ -1,16 +1,46 @@
-export const ROLES = ['SUPER_ADMIN', 'ADMIN', 'TEACHER', 'PARENT', 'STUDENT'] as const;
+export const ROLES = ['SUPER_ADMIN', 'ADMIN', 'CENTER', 'TEACHER', 'USER'] as const;
 export type RoleName = (typeof ROLES)[number];
 
 export const STATUSES = ['ACTIVE', 'PENDING_APPROVAL', 'SUSPENDED'] as const;
 export type UserStatus = (typeof STATUSES)[number];
 
-export const PERMISSIONS = [
-  'USER_READ', 'USER_CREATE', 'USER_UPDATE', 'USER_STATUS_UPDATE', 'USER_ROLE_ASSIGN', 'ROLE_READ', 'ROLE_UPDATE',
+/** As they are grouped on the roles page. */
+export const PERMISSION_GROUPS = [
+  { name: 'users', permissions: ['USER_READ', 'USER_CREATE', 'USER_UPDATE', 'USER_STATUS_UPDATE', 'USER_ROLE_ASSIGN', 'TEACHER_REVIEW', 'TEACHING_UPDATE'] },
+  { name: 'students', permissions: ['CHILD_READ', 'MEMBERSHIP_READ', 'MEMBERSHIP_UPDATE'] },
+  {
+    name: 'centers',
+    permissions: [
+      'CENTER_READ', 'CENTER_CREATE', 'CENTER_UPDATE', 'CENTER_STATUS_UPDATE', 'CENTER_DELETE', 'CENTER_TEACHER_UPDATE', 'CENTER_MEDIA_UPDATE',
+      'CENTER_ACCOUNT_READ', 'CENTER_ACCOUNT_CREATE', 'CENTER_ACCOUNT_PASSWORD',
+    ],
+  },
+  { name: 'grades', permissions: ['GRADE_READ', 'GRADE_CREATE', 'GRADE_UPDATE', 'GRADE_DELETE'] },
+  { name: 'subjects', permissions: ['SUBJECT_READ', 'SUBJECT_CREATE', 'SUBJECT_UPDATE', 'SUBJECT_DELETE'] },
+  { name: 'rolesAndPermissions', permissions: ['ROLE_READ', 'ROLE_UPDATE', 'AUDIT_READ'] },
+  {
+    name: 'ownData',
+    permissions: [
+      'MY_CHILDREN_READ', 'MY_CHILDREN_CREATE', 'MY_CHILDREN_UPDATE', 'MY_CHILDREN_DELETE', 'MY_MEMBERSHIPS_READ',
+      'MY_TEACHING_READ', 'MY_TEACHING_UPDATE', 'MY_DOCUMENTS_READ', 'MY_DOCUMENTS_UPDATE', 'MY_STUDENTS_READ',
+      'MY_STUDENTS_UPDATE', 'MY_CENTER_READ', 'MY_CENTER_UPDATE',
+    ],
+  },
 ] as const;
-export type Permission = (typeof PERMISSIONS)[number];
+export type Permission = (typeof PERMISSION_GROUPS)[number]['permissions'][number];
+
+/** Those about a person's own data do nothing for other roles. */
+export function appliesTo(permission: Permission, role: RoleName): boolean {
+  if (!permission.startsWith('MY_')) return true;
+  if (permission === 'MY_STUDENTS_READ') return role === 'TEACHER' || role === 'CENTER';
+  if (permission === 'MY_STUDENTS_UPDATE' || permission.startsWith('MY_CENTER')) return role === 'CENTER';
+  return role === (permission.startsWith('MY_CHILDREN') || permission === 'MY_MEMBERSHIPS_READ' ? 'USER' : 'TEACHER');
+}
 
 export interface User {
   id: number;
+  firstName: string;
+  lastName: string;
   fullName: string;
   email: string | null;
   emailVerified: boolean;
@@ -20,12 +50,160 @@ export interface User {
   status: UserStatus;
   roles: RoleName[];
   permissions: Permission[];
+  relation: 'MOTHER' | 'FATHER' | 'GUARDIAN' | null;
+  /** The code of the grade a user studies in, if they study themselves. */
+  grade: string | null;
+  /** Only for center accounts. */
+  managedCenterId: number | null;
+  /** When a teacher sent their photo and ID to be checked. */
+  reviewRequestedAt: string | null;
+  rejectionReason: string | null;
   createdAt: string | null;
 }
 
+export interface TeacherFile {
+  id: number;
+  kind: 'PHOTO' | 'ID_FRONT' | 'ID_BACK' | 'CERTIFICATE';
+  contentType: string;
+  uploadedAt: string;
+  checkedAt: string | null;
+}
+
+export interface TeacherProfile {
+  about: string | null;
+  yearsOfExperience: number | null;
+  takingNewStudents: boolean;
+  grades: string[];
+  subjects: string[];
+}
+
+export type Place = 'CENTER' | 'STUDENT_HOME' | 'TEACHER_HOME' | 'OTHER';
+
+export interface PlacesAndPrices {
+  places: { place: Place; centers: CenterOption[]; address: string | null; maxDistanceKm: number | null }[];
+  prices: { grade: string; place: Place; oneSession: number; severalSessions: number; term: number; fullYear: number }[];
+}
+
+export interface Child {
+  id: number;
+  firstName: string;
+  lastName: string;
+  grade: string;
+  schoolType: 'ARABIC' | 'LANGUAGES' | 'INTERNATIONAL' | 'AZHAR';
+  school: string | null;
+}
+
+export interface CenterOption {
+  id: number;
+  name: string;
+  address: string | null;
+  /** Null only for a center added before locations were required. */
+  lat: number | null;
+  lng: number | null;
+  active: boolean;
+  media: CenterMedia[];
+}
+
+export interface CenterMedia {
+  id: number;
+  kind: 'IMAGE' | 'VIDEO';
+  contentType: string;
+  sizeBytes: number;
+}
+
+export interface TeacherOption {
+  id: number;
+  fullName: string;
+  subjects: string[];
+}
+
+/** The teachers and centers a user or child learns with. */
+export interface Memberships {
+  teachers: TeacherOption[];
+  centers: CenterOption[];
+}
+
+export interface Student {
+  kind: 'USER' | 'CHILD';
+  id: number;
+  fullName: string;
+  grade: string | null;
+  /** The user who manages this child. */
+  managedBy: string | null;
+}
+
+/** A student as their center sees them. */
+export interface CenterStudent extends Student {
+  schoolType: Child['schoolType'] | null;
+  school: string | null;
+  relation: User['relation'];
+  /** Only those who also teach at this center. */
+  teachers: TeacherOption[];
+}
+
+/** A teacher as their center sees them. */
+export interface CenterTeacher {
+  id: number;
+  fullName: string;
+  profile: TeacherProfile;
+  prices: PlacesAndPrices['prices'];
+}
+
+export interface Center extends CenterOption {
+  teacherCount: number;
+  studentCount: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export type UpdateCenter = Partial<{ name: string; address: string; lat: number; lng: number }>;
+
+export interface ChildDetails extends Child {
+  createdAt: string | null;
+  updatedAt: string | null;
+  user: Pick<User, 'id' | 'fullName' | 'email' | 'phone' | 'relation' | 'status'>;
+}
+
+export interface ChildFilter extends ListFilter {
+  grade: string;
+}
+
+/** Lists that admins manage. The names are also the API paths. */
+export type CatalogKind = 'grades' | 'subjects';
+
+export interface CatalogEntry {
+  id: number;
+  code: string;
+  nameEn: string;
+  nameAr: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+/** What people choose from. Those switched off are only for showing what someone already has. */
+export interface CatalogOption {
+  code: string;
+  name: string;
+  active: boolean;
+}
+
+export type CreateCatalogEntry = Pick<CatalogEntry, 'code' | 'nameEn' | 'nameAr' | 'sortOrder'>;
+export type UpdateCatalogEntry = Partial<Omit<CatalogEntry, 'id' | 'code'>>;
+
 export interface Role {
+  id: number;
   name: RoleName;
   permissions: Permission[];
+}
+
+export type AuditedKind = 'USER' | 'CHILD' | 'CENTER' | 'GRADE' | 'SUBJECT' | 'ROLE';
+
+/** Without a person, nobody was signed in or it is from before this was recorded. */
+export interface Audit {
+  createdAt: string | null;
+  createdBy: Pick<User, 'id' | 'fullName'> | null;
+  updatedAt: string | null;
+  updatedBy: Pick<User, 'id' | 'fullName'> | null;
 }
 
 export interface Page<T> {
@@ -42,7 +220,8 @@ export interface AuthResponse {
 }
 
 export interface CreateUser {
-  fullName: string;
+  firstName: string;
+  lastName: string;
   email: string | null;
   phone: string | null;
   password: string;
@@ -50,13 +229,25 @@ export interface CreateUser {
 }
 
 /** Fields left out are not changed. */
-export type UpdateUser = Partial<Record<'fullName' | 'email' | 'phone', string>>;
+export type UpdateUser = Partial<Record<'firstName' | 'lastName' | 'email' | 'phone', string>>;
 
-export interface UserFilter {
+export interface ListFilter {
   search: string;
+  /** A field, optionally followed by ",desc". Empty for the usual order. */
+  sort: string;
+  page: number;
+  /** 20 when left out. */
+  size?: number;
+}
+
+export interface UserFilter extends ListFilter {
   role: string;
   status: string;
-  page: number;
+  awaitingReview: boolean;
+}
+
+export interface CatalogFilter extends ListFilter {
+  active: string;
 }
 
 /** Admins and super admins can only be managed by a super admin. */

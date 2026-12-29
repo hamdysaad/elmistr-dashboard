@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { Api, ApiErrors } from '../core/api';
@@ -9,7 +9,7 @@ import { changedFields } from '../core/profile';
 import { TextKeyPipe } from '../core/text-key.pipe';
 import { Toast } from '../core/toast';
 
-/** Adds a user, or edits one. */
+/** Adds a user, or edits one. With [centerId], adds an account for that center. */
 @Component({
   selector: 'app-user-dialog',
   imports: [FormsModule, TextKeyPipe],
@@ -17,12 +17,19 @@ import { Toast } from '../core/toast';
     <dialog #box aria-labelledby="user-dialog-title">
       <form (ngSubmit)="save()" novalidate>
         <div class="vstack gap-3 p-4">
-          <h2 id="user-dialog-title" class="h5 mb-0">{{ i18n.t(user() ? 'editUser' : 'addUser') }}</h2>
+          <h2 id="user-dialog-title" class="h5 mb-0">{{ i18n.t(user() ? 'editUser' : centerId() ? 'addLogin' : 'addUser') }}</h2>
           @if (canEditProfile()) {
-            <div>
-              <label class="form-label" for="user-fullName">{{ i18n.t('name') }}</label>
-              <input id="user-fullName" name="fullName" class="form-control" [class.is-invalid]="fields()['fullName']" [(ngModel)]="fullName" dir="auto" autocomplete="off" />
-              @if (fields()['fullName']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+            <div class="row g-3">
+              <div class="col-6">
+                <label class="form-label" for="user-firstName">{{ i18n.t('firstName') }}</label>
+                <input id="user-firstName" name="firstName" class="form-control" [class.is-invalid]="fields()['firstName']" [(ngModel)]="firstName" dir="auto" autocomplete="off" />
+                @if (fields()['firstName']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+              </div>
+              <div class="col-6">
+                <label class="form-label" for="user-lastName">{{ i18n.t('lastName') }}</label>
+                <input id="user-lastName" name="lastName" class="form-control" [class.is-invalid]="fields()['lastName']" [(ngModel)]="lastName" dir="auto" autocomplete="off" />
+                @if (fields()['lastName']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+              </div>
             </div>
             <div>
               <label class="form-label" for="user-email">{{ i18n.t('email') }}</label>
@@ -76,10 +83,12 @@ export class UserDialog {
   private readonly toast = inject(Toast);
   private readonly box = viewChild.required<ElementRef<HTMLDialogElement>>('box');
 
+  readonly centerId = input<number>();
   readonly saved = output<void>();
 
   protected readonly user = signal<User | null>(null);
-  protected readonly fullName = signal('');
+  protected readonly firstName = signal('');
+  protected readonly lastName = signal('');
   protected readonly email = signal('');
   protected readonly phone = signal('');
   protected readonly password = signal('');
@@ -89,16 +98,18 @@ export class UserDialog {
   protected readonly busy = signal(false);
 
   protected readonly canEditProfile = computed(() => !this.user() || this.auth.can('USER_UPDATE'));
-  /** Nobody can change their own roles. */
+  /** Nobody can change their own roles, and a center account always stays one. */
   protected readonly canEditRoles = computed(() => {
     const user = this.user();
+    if (this.centerId() || user?.roles.includes('CENTER')) return false;
     return !user || (this.auth.can('USER_ROLE_ASSIGN') && user.id !== this.auth.user()?.id);
   });
-  protected readonly grantable = computed(() => ROLES.filter((role) => this.auth.isSuperAdmin() || !isPrivileged([role])));
+  protected readonly grantable = computed(() => ROLES.filter((role) => role !== 'CENTER').filter((role) => this.auth.isSuperAdmin() || !isPrivileged([role])));
 
   open(user: User | null): void {
     this.user.set(user);
-    this.fullName.set(user?.fullName ?? '');
+    this.firstName.set(user?.firstName ?? '');
+    this.lastName.set(user?.lastName ?? '');
     this.email.set(user?.email ?? '');
     this.phone.set(user?.phone ?? '');
     this.password.set('');
@@ -138,19 +149,19 @@ export class UserDialog {
   }
 
   private async create(): Promise<void> {
-    await firstValueFrom(
-      this.api.createUser({
-        fullName: this.fullName(),
-        email: this.email().trim() || null,
-        phone: this.phone().trim() || null,
-        password: this.password(),
-        roles: this.roles(),
-      }),
-    );
+    const centerId = this.centerId();
+    const account = {
+      firstName: this.firstName(),
+      lastName: this.lastName(),
+      email: this.email().trim() || null,
+      phone: this.phone().trim() || null,
+      password: this.password(),
+    };
+    await firstValueFrom(centerId ? this.api.addCenterAccount(centerId, account) : this.api.createUser({ ...account, roles: this.roles() }));
   }
 
   private async update(user: User): Promise<void> {
-    const changes = changedFields(user, { fullName: this.fullName(), email: this.email(), phone: this.phone() });
+    const changes = changedFields(user, { firstName: this.firstName(), lastName: this.lastName(), email: this.email(), phone: this.phone() });
     if (this.canEditProfile() && Object.keys(changes).length > 0) {
       const updated = await firstValueFrom(this.api.updateUser(user.id, changes));
       // If changing the roles fails next, trying again must not repeat this part.

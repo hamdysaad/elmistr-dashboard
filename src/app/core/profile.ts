@@ -1,9 +1,9 @@
 import { UpdateUser, User } from './models';
 
 /** Only what was edited, so saving a name does not touch the email or phone. */
-export function changedFields(user: User, form: { fullName: string; email: string; phone: string }): UpdateUser {
+export function changedFields(user: User, form: Required<UpdateUser>): UpdateUser {
   const changes: UpdateUser = {};
-  for (const field of ['fullName', 'email', 'phone'] as const) {
+  for (const field of ['firstName', 'lastName', 'email', 'phone'] as const) {
     const value = form[field].trim();
     if (value !== (user[field] ?? '')) changes[field] = value;
   }

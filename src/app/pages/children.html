@@ -1,0 +1,66 @@
+<h1 class="h3 mb-4">{{ i18n.t('children') }}</h1>
+
+<div class="card">
+  <div class="d-flex flex-wrap gap-3 p-3 border-bottom">
+    <select class="form-select role-filter" (change)="filter({ grade: selected($event) })" [attr.aria-label]="i18n.t('grade')">
+      <option value="" [selected]="!grade()">{{ i18n.t('allGrades') }}</option>
+      @for (option of grades.hasValue() ? grades.value() : []; track option.code) {
+        <option [value]="option.code" [selected]="option.code === grade()">{{ option.name }}</option>
+      }
+    </select>
+    <div class="search flex-grow-1">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" class="form-control" [value]="q() ?? ''" (input)="searchLater($event)" [placeholder]="i18n.t('searchChildren')" [attr.aria-label]="i18n.t('searchChildren')" dir="auto" />
+    </div>
+  </div>
+
+  @if (children.error()) {
+    <app-load-state [error]="children.error()" (retry)="children.reload()" />
+  } @else if (shown(); as result) {
+    @if (result.totalItems === 0) {
+      <div class="empty">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <h2 class="h5 mb-0">{{ i18n.t('noResults') }}</h2>
+        <button class="btn btn-outline-secondary" (click)="filter({ q: null, grade: null, sort: null })">{{ i18n.t('clearFilters') }}</button>
+      </div>
+    } @else {
+      <div class="table-responsive" [class.refreshing]="children.isLoading()" [attr.aria-busy]="children.isLoading()">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th appSort="name" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('name') }}</th>
+              <th scope="col">{{ i18n.t('grade') }}</th>
+              <th scope="col">{{ i18n.t('school') }}</th>
+              <th scope="col">{{ i18n.t('role.USER') }}</th>
+              <th appSort="createdAt" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('added') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (child of result.items; track child.id) {
+              <tr>
+                <td>
+                  <div class="d-flex align-items-center gap-3">
+                    <app-avatar [name]="child.firstName + ' ' + child.lastName" />
+                    <a class="row-link fw-medium" [routerLink]="['/children', child.id]"><bdi>{{ child.firstName }} {{ child.lastName }}</bdi></a>
+                  </div>
+                </td>
+                <td>{{ child.grade | optionName: (grades.hasValue() ? grades.value() : undefined) }}</td>
+                <td>
+                  <bdi>{{ child.school ?? '–' }}</bdi>
+                  <div class="small text-secondary">{{ i18n.t('schoolType.' + child.schoolType | textKey) }}</div>
+                </td>
+                <td><a [routerLink]="['/users', child.user.id]"><bdi>{{ child.user.fullName }}</bdi></a></td>
+                <td class="text-nowrap text-secondary">{{ i18n.date(child.createdAt) }}</td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" [routerLink]="['/children', child.id]">{{ i18n.t('details') }}</a></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager [page]="pageNumber()" [totalPages]="result.totalPages" [total]="result.totalItems" [size]="result.size" (go)="goTo($event)" (sizeChange)="resize($event)" />
+    }
+  } @else {
+    <app-load-state />
+  }
+</div>
