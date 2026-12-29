@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { I18n } from './i18n';
 import {
-  Audit, AuditedKind,
+  Audit, AuditLogEntry, AuditedKind,
   CenterStudent, CenterTeacher,
   CatalogEntry, CatalogFilter, CatalogKind, CatalogOption, Center, CenterMedia, CenterOption, Child,
   ChildDetails, ChildFilter, CreateCatalogEntry, CreateUser, ListFilter, Memberships, Page, Permission,
@@ -132,6 +132,10 @@ export class Api {
 
   audit(kind: AuditedKind, id: number): Observable<Audit> {
     return this.http.get<Audit>(`/api/audit/${kind}/${id}`);
+  }
+
+  auditLog(kind: AuditedKind, id: number, page: number): Observable<Page<AuditLogEntry>> {
+    return this.http.get<Page<AuditLogEntry>>(`/api/audit/${kind}/${id}/log`, { params: { size: 10, page } });
   }
 
   addMyCenterStudent(identifier: string, name: string): Observable<CenterStudent> {

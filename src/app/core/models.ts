@@ -206,6 +206,24 @@ export interface Audit {
   updatedBy: Pick<User, 'id' | 'fullName'> | null;
 }
 
+/** Lists have what was added and removed. Other fields have the value before and after, and a password has neither. */
+export interface AuditChange {
+  field: string;
+  from: string | null;
+  to: string | null;
+  added: string[];
+  removed: string[];
+}
+
+export interface AuditLogEntry {
+  id: number;
+  action: 'CREATED' | 'UPDATED' | 'DELETED';
+  at: string;
+  /** Null when nobody was signed in, such as someone who registered. */
+  by: Pick<User, 'id' | 'fullName'> | null;
+  changes: AuditChange[];
+}
+
 export interface Page<T> {
   items: T[];
   page: number;

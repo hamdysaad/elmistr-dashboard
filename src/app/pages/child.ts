@@ -11,11 +11,12 @@ import { OptionNamePipe } from '../core/option-name.pipe';
 import { TextKeyPipe } from '../core/text-key.pipe';
 import { MembershipsCard } from './memberships-card';
 import { AuditDetails } from './audit-details';
+import { AuditLogCard } from './audit-log-card';
 
 /** Everything about one child, and how to reach the user who manages them. */
 @Component({
   selector: 'app-child',
-  imports: [AuditDetails, Avatar, BackLink, LoadState, MembershipsCard, OptionNamePipe, RouterLink, TextKeyPipe],
+  imports: [AuditDetails, AuditLogCard, Avatar, BackLink, LoadState, MembershipsCard, OptionNamePipe, RouterLink, TextKeyPipe],
   template: `
     <app-back-link list="/children">{{ i18n.t('children') }}</app-back-link>
     @if (loaded.hasValue()) {
@@ -53,6 +54,7 @@ import { AuditDetails } from './audit-details';
           </dl>
         </section>
         @if (auth.can('MEMBERSHIP_READ')) { <app-memberships-card of="children" [id]="child.id" [editable]="auth.can('MEMBERSHIP_UPDATE')" /> }
+        <app-audit-log-card kind="CHILD" [id]="child.id" />
       </div>
     } @else {
       <div class="card"><app-load-state [error]="loaded.error()" (retry)="loaded.reload()" /></div>

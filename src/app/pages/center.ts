@@ -18,11 +18,12 @@ import { Choice, PickerDialog } from './picker-dialog';
 import { StudentsCard } from './students-card';
 import { UserDialog } from './user-dialog';
 import { AuditDetails } from './audit-details';
+import { AuditLogCard } from './audit-log-card';
 
 /** One center: where it is, how it looks, and who teaches and learns there. */
 @Component({
   selector: 'app-center',
-  imports: [AuditDetails, Avatar, BackLink, CenterDialog, CenterMediaCard, LoadState, Pager, PasswordDialog, PickerDialog, RouterLink, StudentsCard, TextKeyPipe, UserDialog],
+  imports: [AuditDetails, AuditLogCard, Avatar, BackLink, CenterDialog, CenterMediaCard, LoadState, Pager, PasswordDialog, PickerDialog, RouterLink, StudentsCard, TextKeyPipe, UserDialog],
   templateUrl: './center.html',
 })
 export class CenterPage {

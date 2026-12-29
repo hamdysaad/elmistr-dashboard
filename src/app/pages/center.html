@@ -120,6 +120,8 @@
         } @else { <app-load-state [error]="accounts.error()" (retry)="accounts.reload()" /> }
       </section>
     }
+
+    <app-audit-log-card kind="CENTER" [id]="center.id" />
   </div>
 } @else {
   <div class="card"><app-load-state [error]="loaded.error()" (retry)="loaded.reload()" /></div>

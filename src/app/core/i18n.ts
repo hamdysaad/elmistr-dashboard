@@ -269,6 +269,29 @@ const en = {
   playVideo: 'Play video',
   deleteMediaExplain: 'It will be removed from the center for good.',
   'place.OTHER': 'Other place',
+  auditLog: 'Audit log',
+  noAuditLog: 'No changes yet.',
+  when: 'When',
+  who: 'Who',
+  whatChanged: 'What changed',
+  notSignedIn: 'Not signed in',
+  created: 'Created',
+  deleted: 'Deleted',
+  removed: 'Removed',
+  changedTo: 'changed to',
+  passwordWasChanged: 'Password changed',
+  emailVerified: 'Email verified',
+  phoneVerified: 'Phone number verified',
+  sentForReview: 'Sent for review',
+  rejectionReason: 'Reason for rejection',
+  teachingPlaces: 'Where they teach',
+  placeDetails: 'Details of the place',
+  prices: 'Prices',
+  checkedDocuments: 'Documents checked',
+  teachesAt: 'Teaches at',
+  learnsAt: 'Learns at',
+  latitude: 'Latitude',
+  longitude: 'Longitude',
 };
 
 export type TextKey = keyof typeof en;
@@ -544,6 +567,29 @@ const ar: Record<TextKey, string> = {
   playVideo: 'تشغيل الفيديو',
   deleteMediaExplain: 'سيُحذف من السنتر نهائيًا.',
   'place.OTHER': 'مكان آخر',
+  auditLog: 'سجل التغييرات',
+  noAuditLog: 'لا توجد تغييرات بعد.',
+  when: 'الوقت',
+  who: 'بواسطة',
+  whatChanged: 'ما الذي تغيّر',
+  notSignedIn: 'بدون تسجيل دخول',
+  created: 'تمت الإضافة',
+  deleted: 'تم الحذف',
+  removed: 'أُزيل',
+  changedTo: 'تغيّر إلى',
+  passwordWasChanged: 'تم تغيير كلمة المرور',
+  emailVerified: 'البريد الإلكتروني مؤكد',
+  phoneVerified: 'رقم الهاتف مؤكد',
+  sentForReview: 'أُرسل للمراجعة',
+  rejectionReason: 'سبب الرفض',
+  teachingPlaces: 'أماكن التدريس',
+  placeDetails: 'تفاصيل المكان',
+  prices: 'الأسعار',
+  checkedDocuments: 'مستندات تمت مراجعتها',
+  teachesAt: 'يدرّس في',
+  learnsAt: 'يتعلم في',
+  latitude: 'خط العرض',
+  longitude: 'خط الطول',
 };
 
 const STORAGE_KEY = 'elmistr.language';
@@ -575,9 +621,16 @@ export class I18n {
   }
 
   date(value: string | null): string {
+    return this.format(value, { dateStyle: 'medium' });
+  }
+
+  dateTime(value: string | null): string {
+    return this.format(value, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
+  private format(value: string | null, options: Intl.DateTimeFormatOptions): string {
     if (!value) return '';
-    const locale = this.language() === 'ar' ? 'ar-EG' : 'en-GB';
-    return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value));
+    return new Intl.DateTimeFormat(this.language() === 'ar' ? 'ar-EG' : 'en-GB', options).format(new Date(value));
   }
 
   private initial(): Language {

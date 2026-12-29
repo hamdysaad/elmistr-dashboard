@@ -1,9 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Auth } from '../core/auth';
+import { changesInterceptor } from '../core/changes';
 import { I18n } from '../core/i18n';
 import { visiblePages } from '../core/pager';
 import { Permission, User } from '../core/models';
@@ -29,7 +30,7 @@ describe('Management pages', () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([changesInterceptor])),
         provideHttpClientTesting(),
         provideRouter(
           [
@@ -189,6 +190,43 @@ describe('Management pages', () => {
     }
     await save(' 30.0444,31.2357 ');
     expect(server.expectOne((request) => request.method === 'POST').request.body).toEqual({ name: '', address: '', lat: 30.0444, lng: 31.2357 });
+  });
+
+  it('shows the audit log in words, and loads it again after a change', async () => {
+    const change = { from: null, to: null, added: [], removed: [] };
+    const entry = { id: 2, action: 'UPDATED', at: '2026-01-02T10:00:00Z', by: { id: 1, fullName: 'Root Admin' } };
+    const log = {
+      items: [
+        {
+          ...entry,
+          changes: [
+            { ...change, field: 'status', from: 'PENDING_APPROVAL', to: 'ACTIVE' },
+            { ...change, field: 'teachingPlaces', added: ['OTHER'], removed: ['CENTER'] },
+            { ...change, field: 'prices', added: ['PREP_1 CENTER 100 90 80 70'] },
+            { ...change, field: 'password' },
+          ],
+        },
+        { ...entry, id: 1, action: 'CREATED', by: null, changes: [] },
+      ],
+      page: 0, size: 10, totalItems: 2, totalPages: 1,
+    };
+    await openTeacher('USER_READ', 'USER_STATUS_UPDATE', 'AUDIT_READ');
+    await reply('/api/audit/USER/7/log', log);
+    const card = () => harness.routeNativeElement!.querySelector('app-audit-log-card')!.textContent!.replace(/\s+/g, ' ');
+    for (const words of ['Root Admin', 'Status: Waiting for approval changed to Active', 'Added Other place', 'Removed Center', 'Center: 100 / 90 / 80 / 70', 'Password changed', 'Not signed in Created']) {
+      expect(card()).toContain(words);
+    }
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+    [...harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('header button')].find((it) => it.textContent!.trim() === 'Approve')!.click();
+    await reply('/api/users/7/status', { ...teacher, status: 'ACTIVE' });
+    await reply('/api/audit/USER/7/log', { ...log, items: [], totalItems: 0 });
+    expect(card()).toContain('No changes yet.');
+  });
+
+  it('does not ask for the audit log without permission', async () => {
+    await openTeacher('USER_READ');
+    server.expectNone((request) => request.url.startsWith('/api/audit/'));
+    expect(text()).not.toContain('Audit log');
   });
 
   it('does not ask for documents an admin may not see', async () => {

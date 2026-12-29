@@ -208,6 +208,7 @@
     @if (user.roles.includes('USER') && auth.can('MEMBERSHIP_READ')) {
       <app-memberships-card of="users" [id]="user.id" [editable]="auth.canWith('MEMBERSHIP_UPDATE', user)" />
     }
+    <app-audit-log-card kind="USER" [id]="user.id" />
   </div>
 } @else {
   <div class="card"><app-load-state [error]="loaded.error()" (retry)="loaded.reload()" /></div>
