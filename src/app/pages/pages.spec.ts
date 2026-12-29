@@ -10,6 +10,7 @@ import { visiblePages } from '../core/pager';
 import { Permission, User } from '../core/models';
 import { CatalogPage } from './catalog';
 import { CentersPage } from './centers';
+import { MyTeacherPage } from './my-teacher';
 import { UserPage } from './user';
 import { UsersPage } from './users';
 
@@ -38,6 +39,7 @@ describe('Management pages', () => {
             { path: 'users', component: UsersPage },
             { path: 'centers', component: CentersPage },
             { path: 'users/:id', component: UserPage },
+            { path: 'my-teachers/:id', component: MyTeacherPage },
           ],
           withComponentInputBinding(),
         ),
@@ -221,6 +223,94 @@ describe('Management pages', () => {
     await reply('/api/users/7/status', { ...teacher, status: 'ACTIVE' });
     await reply('/api/audit/USER/7/log', { ...log, items: [], totalItems: 0 });
     expect(card()).toContain('No changes yet.');
+  });
+
+  it('shows the sessions of a teacher, the groups in one and who is in them', async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+    const saved = { id: 4, startDate: '2020-09-01', endDate: '2021-06-30', status: 'SAVED', groupCount: 0, studentCount: 0 };
+    const open = { ...saved, id: 5, startDate: '2021-09-01', endDate: '2999-06-30', status: 'OPEN', groupCount: 1, studentCount: 1 };
+    const later = { ...open, id: 6, startDate: '2999-09-01', endDate: '3000-06-30' };
+    const group = {
+      id: 8, name: 'Prep 3 B', grade: 'PREP_3', place: 'CENTER', center: { id: 3, name: 'Nile Center' }, seats: 12, studentCount: 1,
+      price: { grade: 'PREP_3', place: 'CENTER', oneSession: 180, severalSessions: 170, term: 150, fullYear: 135 },
+      slots: [
+        { day: 'SATURDAY', date: null, startTime: '17:00', minutes: 90 },
+        { day: 'MONDAY', date: '2026-01-05', startTime: '09:30', minutes: 60 },
+      ],
+    };
+    const show = async (...permissions: Permission[]) => {
+      await openTeacher(...permissions);
+      await reply('/api/users/7/sessions', [later, open, saved]);
+      await reply('/api/users/7/sessions/5', { session: open, groups: [group] });
+    };
+    const card = () => harness.routeNativeElement!.querySelector('app-sessions-card')!;
+    const words = () => card().textContent!.replace(/\s+/g, ' ');
+    await show('USER_READ');
+    expect(words()).toContain('Prep 3 B');
+    expect(words()).toContain('1 of 12');
+    expect(words()).toContain('Nile Center');
+    expect(words()).toMatch(/Saturday 5:00 pm, 90 minutes, every week/i);
+    expect(words()).toMatch(/Monday 9:30 am, 60 minutes, 5 Jan 2026/i);
+    // Without permission to see who learns with whom, the details leave out the students.
+    card().querySelector<HTMLButtonElement>('tbody button')!.click();
+    await settle();
+    harness.detectChanges();
+    const dialog = () => card().querySelector('dialog')!.textContent!.replace(/\s+/g, ' ');
+    expect(dialog()).toMatch(/Seats taken\s*1 of 12.*180 EGP.*Saturday 5:00 pm, 90 minutes, every week.*Monday 9:30 am/i);
+    expect(dialog()).not.toContain('Students');
+    server.expectNone('/api/users/7/groups/8');
+
+    await harness.navigateByUrl('/subjects');
+    await show('USER_READ', 'MEMBERSHIP_READ');
+    card().querySelector<HTMLButtonElement>('tbody button')!.click();
+    await settle();
+    harness.detectChanges();
+    const student = { kind: 'CHILD', id: 9, fullName: 'Yara Hisham', paysFor: 'TERM', paidInCash: true, pricePerSession: 150 };
+    await reply('/api/users/7/groups/8', { group, students: [student] });
+    expect(words()).toContain('Yara Hisham Pays for a term · 150 EGP per session');
+    expect(words()).toContain('Paid in cash');
+
+    const box = card().querySelector('select')!;
+    box.selectedIndex = 2;
+    box.dispatchEvent(new Event('change'));
+    await settle();
+    harness.detectChanges();
+    await reply('/api/users/7/sessions/4', { session: saved, groups: [] });
+    expect(words()).toContain('No groups in this session yet.');
+  });
+
+  it('shows a center the groups its teacher has there', async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    TestBed.inject(Auth).user.set({ id: 1, roles: ['CENTER'], permissions: ['MY_CENTER_READ', 'MY_STUDENTS_READ'] } as unknown as User);
+    await harness.navigateByUrl('/my-teachers/7');
+    const profile = { about: null, yearsOfExperience: null, takingNewStudents: true, grades: [], subjects: [] };
+    await reply('/api/me/center/teachers/7', { id: 7, fullName: 'Mariam Adel', profile, prices: [] });
+    const session = { id: 5, startDate: '2021-09-01', endDate: '2999-06-30', status: 'OPEN', groupCount: 1, studentCount: 2 };
+    const group = { id: 8, name: 'Prep 3 B', grade: 'PREP_3', place: 'CENTER', center: null, seats: 12, studentCount: 2, price: null, slots: ['12:00', '14:00', '16:00', '18:00'].map((startTime) => ({ day: 'FRIDAY', date: null, startTime, minutes: 120 })) };
+    await reply('/api/me/center/teachers/7/sessions', [session]);
+    await reply('/api/me/center/teachers/7/sessions/5', { session, groups: [group] });
+    const card = harness.routeNativeElement!.querySelector('app-sessions-card')!;
+    // The table shows only the first few, and the details show all.
+    expect(card.querySelector('tbody')!.textContent).toContain('+1 more');
+    expect(card.querySelector('tbody')!.textContent).not.toMatch(/6:00 pm/i);
+    card.querySelector<HTMLButtonElement>('tbody button')!.click();
+    await settle();
+    harness.detectChanges();
+    await reply('/api/me/center/teachers/7/groups/8', { group, students: [{ kind: 'CHILD', id: 9, fullName: 'Yara Hisham', paysFor: 'TERM', paidInCash: false, pricePerSession: null }] });
+    expect(card.textContent).toContain('Yara Hisham');
+    expect(card.querySelector('dialog')!.textContent).toMatch(/Friday 6:00 pm, 120 minutes/i);
+    expect(card.querySelector('li a')).toBeNull();
+  });
+
+  it('explains an invited parent, who has no name yet', async () => {
+    TestBed.inject(Auth).user.set({ id: 1, roles: ['ADMIN'], permissions: ['USER_READ', 'CHILD_READ'] } as unknown as User);
+    await harness.navigateByUrl('/users/7');
+    await reply('/api/users/7', { ...teacher, fullName: '', status: 'ACTIVE', roles: ['USER'], reviewRequestedAt: null, invited: true });
+    await reply('/api/users/7/children', [{ id: 9, firstName: 'Yara', lastName: 'Hisham', grade: 'PREP_3', schoolType: null, school: null }]);
+    expect(text()).toContain('Not signed up yet');
+    expect(text()).toContain('Yara Hisham');
+    expect(text()).not.toContain('schoolType');
   });
 
   it('does not ask for the audit log without permission', async () => {

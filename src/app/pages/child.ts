@@ -31,7 +31,7 @@ import { AuditLogCard } from './audit-log-card';
           <h2 class="h5 mb-3">{{ i18n.t('details') }}</h2>
           <dl class="details">
             <div><dt>{{ i18n.t('grade') }}</dt><dd>{{ child.grade | optionName: (grades.hasValue() ? grades.value() : undefined) }}</dd></div>
-            <div><dt>{{ i18n.t('schoolType') }}</dt><dd>{{ i18n.t('schoolType.' + child.schoolType | textKey) }}</dd></div>
+            <div><dt>{{ i18n.t('schoolType') }}</dt><dd>@if (child.schoolType) { {{ i18n.t('schoolType.' + child.schoolType | textKey) }} } @else { – }</dd></div>
             <div><dt>{{ i18n.t('school') }}</dt><dd><bdi>{{ child.school ?? '–' }}</bdi></dd></div>
             @if (!auth.can('AUDIT_READ')) {
               <div><dt>{{ i18n.t('added') }}</dt><dd>{{ i18n.date(child.createdAt) }}</dd></div>
@@ -46,7 +46,7 @@ import { AuditLogCard } from './audit-log-card';
             <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/users', user.id]">{{ i18n.t('openUser') }}</a>
           </div>
           <dl class="details">
-            <div><dt>{{ i18n.t('name') }}</dt><dd><bdi>{{ user.fullName }}</bdi></dd></div>
+            <div><dt>{{ i18n.t('name') }}</dt><dd><bdi>{{ user.fullName || i18n.t('notSignedUp') }}</bdi></dd></div>
             <div><dt>{{ i18n.t('relation') }}</dt><dd>{{ user.relation ? i18n.t('relation.' + user.relation | textKey) : '–' }}</dd></div>
             <div><dt>{{ i18n.t('phone') }}</dt><dd><bdi dir="ltr">{{ user.phone ?? '–' }}</bdi></dd></div>
             <div><dt>{{ i18n.t('email') }}</dt><dd><bdi>{{ user.email ?? '–' }}</bdi></dd></div>

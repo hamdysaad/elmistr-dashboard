@@ -4,7 +4,7 @@
   <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div class="d-flex align-items-center gap-3">
       <app-avatar [name]="user.fullName" />
-      <h1 class="h3 mb-0"><bdi>{{ user.fullName }}</bdi></h1>
+      <h1 class="h3 mb-0"><bdi>{{ user.fullName || i18n.t('notSignedUp') }}</bdi></h1>
       <span class="status" [attr.data-status]="user.status">{{ i18n.t('status.' + user.status | textKey) }}</span>
     </div>
     <div class="d-flex flex-wrap gap-2">
@@ -24,6 +24,7 @@
     </div>
   </header>
 
+  @if (user.invited) { <div class="alert alert-secondary">{{ i18n.t('invitedHint') }}</div> }
   @if (user.status === 'PENDING_APPROVAL' && user.roles.includes('TEACHER')) {
     @if (user.reviewRequestedAt) {
       <div class="alert alert-warning">{{ i18n.t('reviewWaiting') }} ({{ i18n.date(user.reviewRequestedAt) }})</div>
@@ -169,6 +170,8 @@
       </section>
     }
 
+    @if (user.roles.includes('TEACHER')) { <app-sessions-card [teacherId]="user.id" [grades]="grades()" /> }
+
     @if (user.roles.includes('TEACHER') && auth.can('MEMBERSHIP_READ')) { <app-students-card of="users" [id]="user.id" /> }
 
     @if (user.roles.includes('USER') && auth.can('CHILD_READ')) {
@@ -193,7 +196,7 @@
                     <tr>
                       <td class="fw-medium"><a class="row-link" [routerLink]="['/children', child.id]"><bdi>{{ child.firstName }} {{ child.lastName }}</bdi></a></td>
                       <td>{{ child.grade | optionName: grades() }}</td>
-                      <td>{{ i18n.t('schoolType.' + child.schoolType | textKey) }}</td>
+                      <td>@if (child.schoolType) { {{ i18n.t('schoolType.' + child.schoolType | textKey) }} } @else { – }</td>
                       <td><bdi>{{ child.school ?? '–' }}</bdi></td>
                       <td class="text-end"><a class="btn btn-sm btn-outline-secondary" [routerLink]="['/children', child.id]">{{ i18n.t('details') }}</a></td>
                     </tr>

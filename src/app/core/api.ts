@@ -3,17 +3,19 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { I18n } from './i18n';
 import {
-  Audit, AuditLogEntry, AuditedKind,
-  CenterStudent, CenterTeacher,
-  CatalogEntry, CatalogFilter, CatalogKind, CatalogOption, Center, CenterMedia, CenterOption, Child,
-  ChildDetails, ChildFilter, CreateCatalogEntry, CreateUser, ListFilter, Memberships, Page, Permission,
-  PlacesAndPrices, Role, RoleName, Student, TeacherFile, TeacherOption, TeacherProfile, UpdateCatalogEntry, UpdateCenter, UpdateUser, User, UserFilter, UserStatus,
+  Audit, AuditedKind, AuditLogEntry, CatalogEntry, CatalogFilter, CatalogKind, CatalogOption, Center, CenterMedia,
+  CenterOption, CenterStudent, CenterTeacher, Child, ChildDetails, ChildFilter, CreateCatalogEntry, CreateUser,
+  GroupStudent, ListFilter, Memberships, Page, Permission, PlacesAndPrices, Role, RoleName, Student, TeacherFile,
+  TeacherOption, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry, UpdateCenter, UpdateUser, User,
+  UserFilter, UserStatus,
 } from './models';
 
 /** Leaves out empty filters. */
 const listParams = (filter: object) => ({ size: 20, ...Object.fromEntries(Object.entries(filter).filter(([, value]) => value)) });
 
 const centerUrl = (id: number | null) => (id === null ? '/api/me/center' : `/api/centers/${id}`);
+
+const teacherUrl = (id: number, atMyCenter: boolean) => (atMyCenter ? `/api/me/center/teachers/${id}` : `/api/users/${id}`);
 
 @Injectable({ providedIn: 'root' })
 export class Api {
@@ -49,6 +51,19 @@ export class Api {
 
   placesAndPrices(userId: number): Observable<PlacesAndPrices> {
     return this.http.get<PlacesAndPrices>(`/api/users/${userId}/places-and-prices`);
+  }
+
+  /** For a center account, only what its teacher has at the center. The same goes for the two below. */
+  sessions(teacherId: number, atMyCenter: boolean): Observable<TeachingSession[]> {
+    return this.http.get<TeachingSession[]>(`${teacherUrl(teacherId, atMyCenter)}/sessions`);
+  }
+
+  session(teacherId: number, id: number, atMyCenter: boolean): Observable<{ session: TeachingSession; groups: TeachingGroup[] }> {
+    return this.http.get<{ session: TeachingSession; groups: TeachingGroup[] }>(`${teacherUrl(teacherId, atMyCenter)}/sessions/${id}`);
+  }
+
+  group(teacherId: number, id: number, atMyCenter: boolean): Observable<{ group: TeachingGroup; students: GroupStudent[] }> {
+    return this.http.get<{ group: TeachingGroup; students: GroupStudent[] }>(`${teacherUrl(teacherId, atMyCenter)}/groups/${id}`);
   }
 
   files(userId: number): Observable<TeacherFile[]> {

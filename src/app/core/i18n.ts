@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
+import { Slot } from './models';
 
 const en = {
   appName: 'Elmistr dashboard',
@@ -292,6 +293,30 @@ const en = {
   learnsAt: 'Learns at',
   latitude: 'Latitude',
   longitude: 'Longitude',
+  'permission.MY_SESSIONS_READ': 'View own sessions and groups',
+  'permission.MY_SESSIONS_UPDATE': 'Edit own sessions and groups',
+  sessionsAndGroups: 'Sessions and groups',
+  session: 'Session',
+  'session.OPEN': 'Open',
+  'session.SAVED': 'Saved',
+  noSessions: 'No sessions yet.',
+  noGroups: 'No groups in this session yet.',
+  group: 'Group',
+  slots: 'Lesson times',
+  everyWeek: 'every week',
+  minutes: 'minutes',
+  seatsTaken: 'Seats taken',
+  more: 'more',
+  egp: 'EGP',
+  close: 'Close',
+  paidInCash: 'Paid in cash',
+  perSession: 'EGP per session',
+  'pays.ONE_SESSION': 'Pays for each session',
+  'pays.SEVERAL_SESSIONS': 'Pays for several sessions',
+  'pays.TERM': 'Pays for a term',
+  'pays.FULL_YEAR': 'Pays for the full year',
+  notSignedUp: 'Not signed up yet',
+  invitedHint: "A teacher added this parent's child. The account has no name until the parent signs up with this phone number.",
 };
 
 export type TextKey = keyof typeof en;
@@ -590,6 +615,35 @@ const ar: Record<TextKey, string> = {
   learnsAt: 'يتعلم في',
   latitude: 'خط العرض',
   longitude: 'خط الطول',
+  'permission.MY_SESSIONS_READ': 'عرض فتراته ومجموعاته',
+  'permission.MY_SESSIONS_UPDATE': 'تعديل فتراته ومجموعاته',
+  sessionsAndGroups: 'الفترات والمجموعات',
+  session: 'الفترة',
+  'session.OPEN': 'مفتوحة',
+  'session.SAVED': 'محفوظة',
+  noSessions: 'لا توجد فترات بعد.',
+  noGroups: 'لا توجد مجموعات في هذه الفترة بعد.',
+  group: 'المجموعة',
+  slots: 'مواعيد الحصص',
+  everyWeek: 'كل أسبوع',
+  minutes: 'دقيقة',
+  seatsTaken: 'المقاعد المشغولة',
+  more: 'أخرى',
+  egp: 'جنيه',
+  close: 'إغلاق',
+  paidInCash: 'دفع نقدًا',
+  perSession: 'جنيه للحصة',
+  'pays.ONE_SESSION': 'يدفع لكل حصة',
+  'pays.SEVERAL_SESSIONS': 'يدفع لعدة حصص',
+  'pays.TERM': 'يدفع للترم',
+  'pays.FULL_YEAR': 'يدفع للسنة كاملة',
+  notSignedUp: 'لم يسجل بعد',
+  invitedHint: 'أضاف معلم ابن ولي الأمر هذا. لا يظهر اسم للحساب حتى يسجل ولي الأمر برقم الهاتف هذا.',
+};
+
+/** A date on each day of the week, to name the day in either language. */
+const WEEK: Record<Slot['day'], string> = {
+  MONDAY: '2024-01-01', TUESDAY: '2024-01-02', WEDNESDAY: '2024-01-03', THURSDAY: '2024-01-04', FRIDAY: '2024-01-05', SATURDAY: '2024-01-06', SUNDAY: '2024-01-07',
 };
 
 const STORAGE_KEY = 'elmistr.language';
@@ -628,9 +682,27 @@ export class I18n {
     return this.format(value, { dateStyle: 'medium', timeStyle: 'short' });
   }
 
+  /** For a day without a time, which is the same day everywhere. */
+  day(value: string): string {
+    return this.format(value, { dateStyle: 'medium', timeZone: 'UTC' });
+  }
+
+  /** Such as "Saturday 5:00 pm, 90 minutes, every week". */
+  slot(slot: Slot): string {
+    const weekday = this.format(slot.date ?? WEEK[slot.day], { weekday: 'long', timeZone: 'UTC' });
+    const time = this.format(`1970-01-01T${slot.startTime}:00Z`, { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC' });
+    const separator = this.language() === 'ar' ? '، ' : ', ';
+    const length = `${new Intl.NumberFormat(this.locale()).format(slot.minutes)} ${this.t('minutes')}`;
+    return [`${weekday} ${time}`, length, slot.date ? this.day(slot.date) : this.t('everyWeek')].join(separator);
+  }
+
+  private locale(): string {
+    return this.language() === 'ar' ? 'ar-EG' : 'en-GB';
+  }
+
   private format(value: string | null, options: Intl.DateTimeFormatOptions): string {
     if (!value) return '';
-    return new Intl.DateTimeFormat(this.language() === 'ar' ? 'ar-EG' : 'en-GB', options).format(new Date(value));
+    return new Intl.DateTimeFormat(this.locale(), options).format(new Date(value));
   }
 
   private initial(): Language {

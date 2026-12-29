@@ -8,11 +8,12 @@ import { I18n } from '../core/i18n';
 import { LoadState } from '../core/load-state';
 import { OptionNamePipe } from '../core/option-name.pipe';
 import { Pager } from '../core/pager';
+import { SessionsCard } from './sessions-card';
 
 /** A teacher of the center that is signed in. */
 @Component({
   selector: 'app-my-teacher',
-  imports: [Avatar, BackLink, LoadState, OptionNamePipe, Pager, RouterLink],
+  imports: [Avatar, BackLink, LoadState, OptionNamePipe, Pager, RouterLink, SessionsCard],
   template: `
     <app-back-link list="/my-teachers">{{ i18n.t('myTeachers') }}</app-back-link>
     @if (loaded.hasValue()) {
@@ -65,6 +66,8 @@ import { Pager } from '../core/pager';
             </div>
           }
         </section>
+
+        <app-sessions-card [teacherId]="teacher.id" [grades]="gradeNames()" [atMyCenter]="true" />
 
         <section class="card">
           <h2 class="h5 p-4 pb-3 mb-0">{{ i18n.t('studentsHere') }}</h2>

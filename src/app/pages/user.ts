@@ -16,6 +16,7 @@ import { Toast } from '../core/toast';
 import { TeacherFileView } from './teacher-file';
 import { MembershipsCard } from './memberships-card';
 import { Choice, PickerDialog } from './picker-dialog';
+import { SessionsCard } from './sessions-card';
 import { StudentsCard } from './students-card';
 import { TeachingDialog } from './teaching-dialog';
 import { UserDialog } from './user-dialog';
@@ -25,7 +26,7 @@ import { AuditLogCard } from './audit-log-card';
 /** Everything about one user. For a teacher this is also where their documents are checked. */
 @Component({
   selector: 'app-user',
-  imports: [AuditDetails, AuditLogCard, Avatar, BackLink, FormsModule, LoadState, MembershipsCard, OptionNamePipe, PickerDialog, RouterLink, StudentsCard, TeacherFileView, TeachingDialog, TextKeyPipe, UserDialog],
+  imports: [AuditDetails, AuditLogCard, Avatar, BackLink, FormsModule, LoadState, MembershipsCard, OptionNamePipe, PickerDialog, RouterLink, SessionsCard, StudentsCard, TeacherFileView, TeachingDialog, TextKeyPipe, UserDialog],
   templateUrl: './user.html',
 })
 export class UserPage {

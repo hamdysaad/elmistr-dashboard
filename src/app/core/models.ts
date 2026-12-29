@@ -23,7 +23,7 @@ export const PERMISSION_GROUPS = [
     permissions: [
       'MY_CHILDREN_READ', 'MY_CHILDREN_CREATE', 'MY_CHILDREN_UPDATE', 'MY_CHILDREN_DELETE', 'MY_MEMBERSHIPS_READ',
       'MY_TEACHING_READ', 'MY_TEACHING_UPDATE', 'MY_DOCUMENTS_READ', 'MY_DOCUMENTS_UPDATE', 'MY_STUDENTS_READ',
-      'MY_STUDENTS_UPDATE', 'MY_CENTER_READ', 'MY_CENTER_UPDATE',
+      'MY_STUDENTS_UPDATE', 'MY_SESSIONS_READ', 'MY_SESSIONS_UPDATE', 'MY_CENTER_READ', 'MY_CENTER_UPDATE',
     ],
   },
 ] as const;
@@ -47,6 +47,8 @@ export interface User {
   phone: string | null;
   phoneVerified: boolean;
   hasPassword: boolean;
+  /** A parent whose child a teacher added, and who has not signed up yet. They have no name until then. */
+  invited: boolean;
   status: UserStatus;
   roles: RoleName[];
   permissions: Permission[];
@@ -84,12 +86,55 @@ export interface PlacesAndPrices {
   prices: { grade: string; place: Place; oneSession: number; severalSessions: number; term: number; fullYear: number }[];
 }
 
+/** Dates are days, such as 2026-09-01. */
+export interface TeachingSession {
+  id: number;
+  startDate: string;
+  endDate: string;
+  /** Saved after its last day. */
+  status: 'OPEN' | 'SAVED';
+  groupCount: number;
+  studentCount: number;
+}
+
+export interface Slot {
+  day: 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+  /** Null when it repeats every week. */
+  date: string | null;
+  /** Such as 17:00. */
+  startTime: string;
+  minutes: number;
+}
+
+export interface TeachingGroup {
+  id: number;
+  name: string;
+  grade: string;
+  place: Place;
+  center: { id: number; name: string } | null;
+  seats: number;
+  studentCount: number;
+  slots: Slot[];
+  /** Null until the teacher sets prices for this grade and place. */
+  price: PlacesAndPrices['prices'][number] | null;
+}
+
+export interface GroupStudent {
+  kind: 'USER' | 'CHILD';
+  id: number;
+  fullName: string;
+  paysFor: 'ONE_SESSION' | 'SEVERAL_SESSIONS' | 'TERM' | 'FULL_YEAR';
+  paidInCash: boolean;
+  pricePerSession: number | null;
+}
+
 export interface Child {
   id: number;
   firstName: string;
   lastName: string;
   grade: string;
-  schoolType: 'ARABIC' | 'LANGUAGES' | 'INTERNATIONAL' | 'AZHAR';
+  /** Null for a child whom a teacher added, until the parent says. */
+  schoolType: 'ARABIC' | 'LANGUAGES' | 'INTERNATIONAL' | 'AZHAR' | null;
   school: string | null;
 }
 
@@ -134,7 +179,7 @@ export interface Student {
 
 /** A student as their center sees them. */
 export interface CenterStudent extends Student {
-  schoolType: Child['schoolType'] | null;
+  schoolType: Child['schoolType'];
   school: string | null;
   relation: User['relation'];
   /** Only those who also teach at this center. */

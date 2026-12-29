@@ -54,7 +54,7 @@
                   <div class="d-flex align-items-center gap-3">
                     <app-avatar [name]="user.fullName" />
                     <div>
-                      <div class="fw-medium"><a class="row-link" [routerLink]="['/users', user.id]"><bdi>{{ user.fullName }}</bdi></a>@if (auth.isMe(user)) {<span class="text-secondary fw-normal">&ngsp;({{ i18n.t('you') }})</span>}</div>
+                      <div class="fw-medium"><a class="row-link" [routerLink]="['/users', user.id]"><bdi>{{ user.fullName || i18n.t('notSignedUp') }}</bdi></a>@if (auth.isMe(user)) {<span class="text-secondary fw-normal">&ngsp;({{ i18n.t('you') }})</span>}</div>
                       @if (user.phone) { <div class="small text-secondary"><bdi dir="ltr">{{ user.phone }}</bdi></div> }
                       @if (user.email) { <div class="small text-secondary"><bdi>{{ user.email }}</bdi></div> }
                     </div>
@@ -100,7 +100,7 @@
 <dialog #confirm aria-labelledby="suspend-title" (close)="suspending.set(null)">
   <div class="p-4">
     <h2 id="suspend-title" class="h5">{{ i18n.t('suspendQuestion') }}</h2>
-    <p class="fw-medium mb-2"><bdi>{{ suspending()?.fullName }}</bdi></p>
+    <p class="fw-medium mb-2"><bdi>{{ suspending()?.fullName || suspending()?.phone }}</bdi></p>
     <p class="text-secondary mb-0">{{ i18n.t('suspendExplain') }}</p>
   </div>
   <div class="dialog-footer">

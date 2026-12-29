@@ -48,9 +48,9 @@
                 <td>{{ child.grade | optionName: (grades.hasValue() ? grades.value() : undefined) }}</td>
                 <td>
                   <bdi>{{ child.school ?? '–' }}</bdi>
-                  <div class="small text-secondary">{{ i18n.t('schoolType.' + child.schoolType | textKey) }}</div>
+                  @if (child.schoolType) { <div class="small text-secondary">{{ i18n.t('schoolType.' + child.schoolType | textKey) }}</div> }
                 </td>
-                <td><a [routerLink]="['/users', child.user.id]"><bdi>{{ child.user.fullName }}</bdi></a></td>
+                <td><a [routerLink]="['/users', child.user.id]"><bdi>{{ child.user.fullName || i18n.t('notSignedUp') }}</bdi></a></td>
                 <td class="text-nowrap text-secondary">{{ i18n.date(child.createdAt) }}</td>
                 <td class="text-end"><a class="btn btn-sm btn-outline-secondary" [routerLink]="['/children', child.id]">{{ i18n.t('details') }}</a></td>
               </tr>
