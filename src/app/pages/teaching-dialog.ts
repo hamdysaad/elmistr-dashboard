@@ -57,7 +57,7 @@ export class TeachingDialog {
   private readonly toast = inject(Toast);
   private readonly box = viewChild.required<ElementRef<HTMLDialogElement>>('box');
 
-  readonly userId = input.required<number>();
+  readonly userId = input.required<string>();
   readonly subjectOptions = input.required<CatalogOption[]>();
   readonly gradeOptions = input.required<CatalogOption[]>();
   readonly saved = output<void>();

@@ -34,7 +34,7 @@ export class AuditDetails {
   private readonly api = inject(Api);
 
   readonly kind = input.required<AuditedKind>();
-  readonly id = input.required<number>();
+  readonly id = input.required<string>();
   /** Loads again when this changes, so pass the record itself. */
   readonly version = input<unknown>();
   /** Off in a dialog, where a link would leave a half-filled form. */

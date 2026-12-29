@@ -38,7 +38,7 @@ export class PasswordDialog {
   private readonly errors = inject(ApiErrors);
   private readonly toast = inject(Toast);
   private readonly box = viewChild.required<ElementRef<HTMLDialogElement>>('box');
-  readonly centerId = input.required<number>();
+  readonly centerId = input.required<string>();
 
   protected readonly account = signal<User | null>(null);
   protected readonly password = signal('');

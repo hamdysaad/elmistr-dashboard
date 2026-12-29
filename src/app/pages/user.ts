@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, input, numberAttribute, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -37,7 +37,7 @@ export class UserPage {
   private readonly errors = inject(ApiErrors);
   private readonly toast = inject(Toast);
 
-  readonly id = input.required({ transform: numberAttribute });
+  readonly id = input.required<string>();
 
   protected readonly dialog = viewChild.required(UserDialog);
   protected readonly centerPicker = viewChild.required(PickerDialog);
@@ -88,7 +88,7 @@ export class UserPage {
     });
   }
 
-  protected removeCenter(centerId: number): Promise<void> {
+  protected removeCenter(centerId: string): Promise<void> {
     return this.run(async () => {
       await firstValueFrom(this.api.removeFromCenter(centerId, this.id()));
       this.teacher.reload();

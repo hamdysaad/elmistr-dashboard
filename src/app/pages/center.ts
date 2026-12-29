@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, input, linkedSignal, numberAttribute, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
@@ -34,7 +34,7 @@ export class CenterPage {
   private readonly toast = inject(Toast);
   private readonly router = inject(Router);
 
-  readonly id = input.required({ transform: numberAttribute });
+  readonly id = input.required<string>();
 
   protected readonly dialog = viewChild.required(CenterDialog);
   protected readonly loginDialog = viewChild.required(UserDialog);
@@ -60,7 +60,7 @@ export class CenterPage {
       .users({ search, role: 'TEACHER', status: '', awaitingReview: false, sort: 'name', page: 0 })
       .pipe(map((page) => page.items.map((it): Choice => ({ id: it.id, name: it.fullName, detail: it.phone ?? it.email }))));
 
-  protected takenIds(): number[] {
+  protected takenIds(): string[] {
     return this.teachers.hasValue() ? this.teachers.value().items.map((it) => it.id) : [];
   }
 
@@ -72,7 +72,7 @@ export class CenterPage {
     return this.run(() => firstValueFrom(this.api.addToCenter(this.id(), teacher.id)));
   }
 
-  protected remove(teacherId: number): Promise<void> {
+  protected remove(teacherId: string): Promise<void> {
     return this.run(async () => {
       await firstValueFrom(this.api.removeFromCenter(this.id(), teacherId));
       // The page would be empty after its only teacher left.

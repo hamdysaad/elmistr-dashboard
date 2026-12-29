@@ -1,4 +1,4 @@
-import { Component, inject, input, linkedSignal, numberAttribute } from '@angular/core';
+import { Component, inject, input, linkedSignal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
@@ -99,7 +99,7 @@ import { SessionsCard } from './sessions-card';
 export class MyTeacherPage {
   protected readonly i18n = inject(I18n);
   private readonly api = inject(Api);
-  readonly id = input.required({ transform: numberAttribute });
+  readonly id = input.required<string>();
 
   protected readonly page = linkedSignal({ source: this.id, computation: () => 0 });
   protected readonly loaded = rxResource({ params: () => this.id(), stream: ({ params }) => this.api.myCenterTeacher(params) });

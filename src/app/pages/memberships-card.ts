@@ -12,7 +12,7 @@ import { Choice, PickerDialog } from './picker-dialog';
 
 interface Row {
   what: keyof Memberships;
-  id: number;
+  id: string;
   name: string;
 }
 
@@ -79,7 +79,7 @@ export class MembershipsCard {
   private readonly errors = inject(ApiErrors);
   private readonly toast = inject(Toast);
   readonly of = input.required<'users' | 'children'>();
-  readonly id = input.required<number>();
+  readonly id = input.required<string>();
   readonly editable = input(false);
   /** Leaving a teacher also changes the groups. */
   readonly changed = output<void>();
@@ -107,7 +107,7 @@ export class MembershipsCard {
   protected readonly searchCenters = (search: string) =>
     this.api.centerOptions(search).pipe(map((page) => page.items.map((it): Choice => ({ id: it.id, name: it.name, detail: it.address }))));
 
-  protected taken(what: keyof Memberships): number[] {
+  protected taken(what: keyof Memberships): string[] {
     return this.rows().filter((it) => it.what === what).map((it) => it.id);
   }
 

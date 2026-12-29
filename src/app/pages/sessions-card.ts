@@ -74,7 +74,7 @@ import { GroupDialog } from './group-dialog';
 export class SessionsCard {
   protected readonly i18n = inject(I18n);
   private readonly api = inject(Api);
-  readonly teacherId = input.required<number>();
+  readonly teacherId = input.required<string>();
   readonly grades = input<CatalogOption[]>();
   /** For a center account, which sees only what its teacher has there. */
   readonly atMyCenter = input(false);

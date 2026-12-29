@@ -83,7 +83,7 @@ export class UserDialog {
   private readonly toast = inject(Toast);
   private readonly box = viewChild.required<ElementRef<HTMLDialogElement>>('box');
 
-  readonly centerId = input<number>();
+  readonly centerId = input<string>();
   readonly saved = output<void>();
 
   protected readonly user = signal<User | null>(null);

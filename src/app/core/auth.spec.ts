@@ -9,7 +9,7 @@ import { BaseResponse, Permission } from './models';
 
 const ok = <T>(data: T): BaseResponse<T> => ({ success: true, code: null, message: null, data, errors: {} });
 const reply = (n: number, permissions: Permission[] = ['USER_READ']) => ({
-  user: { id: 1, fullName: 'A', roles: ['ADMIN'], permissions },
+  user: { id: '01a2c40f-0000-7000-8000-000000000001', fullName: 'A', roles: ['ADMIN'], permissions },
   tokens: { accessToken: `access-${n}`, refreshToken: `refresh-${n}`, expiresInSeconds: 900 },
 });
 const unauthorized = { status: 401, statusText: 'Unauthorized' };

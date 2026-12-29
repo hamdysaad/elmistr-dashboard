@@ -92,7 +92,7 @@ export class CenterMediaCard {
     this.confirm().nativeElement.close();
   }
 
-  private target(): number | null {
+  private target(): string | null {
     return this.own() ? null : this.center().id;
   }
 

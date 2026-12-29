@@ -24,7 +24,7 @@ import { TextKeyPipe } from '../core/text-key.pipe';
 export class TeacherFileView {
   protected readonly i18n = inject(I18n);
   private readonly api = inject(Api);
-  readonly userId = input.required<number>();
+  readonly userId = input.required<string>();
   readonly file = input.required<TeacherFile>();
 
   protected readonly url = signal<string | null>(null);

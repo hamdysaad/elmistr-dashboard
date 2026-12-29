@@ -5,7 +5,7 @@ import { I18n } from '../core/i18n';
 import { LoadState } from '../core/load-state';
 
 export interface Choice {
-  id: number;
+  id: string;
   name: string;
   detail: string | null;
 }
@@ -51,7 +51,7 @@ export class PickerDialog {
   readonly placeholder = input.required<string>();
   readonly search = input.required<(text: string) => Observable<Choice[]>>();
   /** Already chosen, so they cannot be picked again. */
-  readonly taken = input<number[]>([]);
+  readonly taken = input<string[]>([]);
   readonly picked = output<Choice>();
 
   protected readonly opened = signal(false);

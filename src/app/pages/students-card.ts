@@ -44,7 +44,7 @@ export class StudentsCard {
   protected readonly i18n = inject(I18n);
   private readonly api = inject(Api);
   readonly of = input.required<'users' | 'centers'>();
-  readonly id = input.required<number>();
+  readonly id = input.required<string>();
 
   protected readonly page = linkedSignal({ source: this.id, computation: () => 0 });
   protected readonly students = rxResource({

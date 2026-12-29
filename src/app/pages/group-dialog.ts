@@ -67,14 +67,14 @@ export class GroupDialog {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly maySeeStudents = computed(() => this.auth.can(this.atMyCenter() ? 'MY_STUDENTS_READ' : 'MEMBERSHIP_READ'));
-  private readonly teacherId = signal(0);
+  private readonly teacherId = signal('');
   protected readonly shown = signal<TeachingGroup | null>(null);
   protected readonly students = rxResource({
     params: () => (this.shown() && this.maySeeStudents() ? { teacher: this.teacherId(), group: this.shown()!.id } : undefined),
     stream: ({ params }) => this.api.group(params.teacher, params.group, this.atMyCenter()),
   });
 
-  open(teacherId: number, group: TeachingGroup): void {
+  open(teacherId: string, group: TeachingGroup): void {
     this.teacherId.set(teacherId);
     this.shown.set(group);
     this.dialog().nativeElement.showModal();

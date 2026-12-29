@@ -1,4 +1,4 @@
-import { Component, inject, input, numberAttribute, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -84,7 +84,7 @@ export class MyStudentPage {
   private readonly router = inject(Router);
   protected readonly busy = signal(false);
   readonly kind = input.required<Student['kind']>();
-  readonly id = input.required({ transform: numberAttribute });
+  readonly id = input.required<string>();
 
   protected readonly loaded = rxResource({
     params: () => ({ kind: this.kind(), id: this.id() }),

@@ -98,7 +98,7 @@ export class AuditLogCard {
   private readonly api = inject(Api);
   private readonly changes = inject(Changes);
   readonly kind = input.required<'USER' | 'CHILD' | 'CENTER'>();
-  readonly id = input.required<number>();
+  readonly id = input.required<string>();
 
   /** Back to the newest after something is saved on this page. */
   protected readonly page = linkedSignal({ source: () => ({ id: this.id(), changes: this.changes.count() }), computation: () => 0 });

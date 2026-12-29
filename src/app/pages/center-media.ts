@@ -23,7 +23,7 @@ import { CenterMedia } from '../core/models';
 export class CenterMediaView {
   protected readonly i18n = inject(I18n);
   private readonly api = inject(Api);
-  readonly centerId = input.required<number>();
+  readonly centerId = input.required<string>();
   readonly media = input.required<CenterMedia>();
 
   protected readonly wanted = signal(false);

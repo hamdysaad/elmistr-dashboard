@@ -77,7 +77,7 @@ export class StudyGroupsCard {
   protected readonly i18n = inject(I18n);
   private readonly api = inject(Api);
   readonly kind = input.required<Student['kind']>();
-  readonly id = input.required<number>();
+  readonly id = input.required<string>();
   readonly grades = input<CatalogOption[]>();
   /** For a center account, which sees only the groups that meet there. */
   readonly atMyCenter = input(false);
@@ -96,6 +96,6 @@ export class StudyGroupsCard {
   /** One entry for each session. */
   protected readonly sessions = computed(() => this.all().filter((it, index, all) => all.findIndex((other) => other.session.id === it.session.id) === index));
   /** Null for all of them, which is also where another student starts. */
-  protected readonly sessionId = linkedSignal<number, number | null>({ source: this.id, computation: () => null });
+  protected readonly sessionId = linkedSignal<string, string | null>({ source: this.id, computation: () => null });
   protected readonly shown = computed(() => this.all().filter((it) => this.sessionId() === null || it.session.id === this.sessionId()));
 }

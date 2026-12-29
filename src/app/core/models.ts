@@ -48,7 +48,7 @@ export function appliesTo(permission: Permission, role: RoleName): boolean {
 }
 
 export interface User {
-  id: number;
+  id: string;
   firstName: string;
   lastName: string;
   fullName: string;
@@ -66,7 +66,7 @@ export interface User {
   /** The code of the grade a user studies in, if they study themselves. */
   grade: string | null;
   /** Only for center accounts. */
-  managedCenterId: number | null;
+  managedCenterId: string | null;
   /** When a teacher sent their photo and ID to be checked. */
   reviewRequestedAt: string | null;
   rejectionReason: string | null;
@@ -74,7 +74,7 @@ export interface User {
 }
 
 export interface TeacherFile {
-  id: number;
+  id: string;
   kind: 'PHOTO' | 'ID_FRONT' | 'ID_BACK' | 'CERTIFICATE';
   contentType: string;
   uploadedAt: string;
@@ -98,7 +98,7 @@ export interface PlacesAndPrices {
 
 /** Dates are days, such as 2026-09-01. */
 export interface TeachingSession {
-  id: number;
+  id: string;
   startDate: string;
   endDate: string;
   /** Saved after its last day. */
@@ -117,11 +117,11 @@ export interface Slot {
 }
 
 export interface TeachingGroup {
-  id: number;
+  id: string;
   name: string;
   grade: string;
   place: Place;
-  center: { id: number; name: string } | null;
+  center: { id: string; name: string } | null;
   seats: number;
   studentCount: number;
   slots: Slot[];
@@ -131,7 +131,7 @@ export interface TeachingGroup {
 
 export interface GroupStudent {
   kind: 'USER' | 'CHILD';
-  id: number;
+  id: string;
   fullName: string;
   paysFor: 'ONE_SESSION' | 'SEVERAL_SESSIONS' | 'TERM' | 'FULL_YEAR';
   paidInCash: boolean;
@@ -146,7 +146,7 @@ export interface StudyGroup extends Pick<GroupStudent, 'paysFor' | 'paidInCash' 
 }
 
 export interface Child {
-  id: number;
+  id: string;
   firstName: string;
   lastName: string;
   grade: string;
@@ -156,7 +156,7 @@ export interface Child {
 }
 
 export interface CenterOption {
-  id: number;
+  id: string;
   name: string;
   address: string | null;
   /** Null only for a center added before locations were required. */
@@ -167,14 +167,14 @@ export interface CenterOption {
 }
 
 export interface CenterMedia {
-  id: number;
+  id: string;
   kind: 'IMAGE' | 'VIDEO';
   contentType: string;
   sizeBytes: number;
 }
 
 export interface TeacherOption {
-  id: number;
+  id: string;
   fullName: string;
   subjects: string[];
 }
@@ -187,7 +187,7 @@ export interface Memberships {
 
 export interface Student {
   kind: 'USER' | 'CHILD';
-  id: number;
+  id: string;
   fullName: string;
   grade: string | null;
   /** The user who manages this child. Null for someone who only comes for a group. */
@@ -207,7 +207,7 @@ export interface CenterStudent extends Student {
 
 /** A teacher as their center sees them. */
 export interface CenterTeacher {
-  id: number;
+  id: string;
   fullName: string;
   profile: TeacherProfile;
   prices: PlacesAndPrices['prices'];
@@ -236,7 +236,7 @@ export interface ChildFilter extends ListFilter {
 export type CatalogKind = 'grades' | 'subjects';
 
 export interface CatalogEntry {
-  id: number;
+  id: string;
   code: string;
   nameEn: string;
   nameAr: string;
@@ -255,7 +255,7 @@ export type CreateCatalogEntry = Pick<CatalogEntry, 'code' | 'nameEn' | 'nameAr'
 export type UpdateCatalogEntry = Partial<Omit<CatalogEntry, 'id' | 'code'>>;
 
 export interface Role {
-  id: number;
+  id: string;
   name: RoleName;
   permissions: Permission[];
 }
@@ -280,6 +280,7 @@ export interface AuditChange {
 }
 
 export interface AuditLogEntry {
+  /** The only id that is a number. */
   id: number;
   action: 'CREATED' | 'UPDATED' | 'DELETED' | 'RESTORED';
   at: string;
@@ -293,7 +294,7 @@ export const DELETED_KINDS = ['CHILD', 'SESSION', 'GROUP', 'CENTER', 'GRADE', 'S
 export type DeletedKind = (typeof DELETED_KINDS)[number];
 
 export interface DeletedRecord {
-  id: number;
+  id: string;
   /** Null for a session. */
   name: string | null;
   /** Who manages the child, or the teacher of the session or group. */
