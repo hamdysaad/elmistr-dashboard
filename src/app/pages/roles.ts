@@ -1,4 +1,4 @@
-import { Component, inject, linkedSignal, signal } from '@angular/core';
+import { Component, ElementRef, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { Api, ApiErrors } from '../core/api';
@@ -12,6 +12,7 @@ import { AuditDetails } from './audit-details';
 @Component({
   selector: 'app-roles',
   imports: [AuditDetails, TextKeyPipe],
+  host: { '(window:beforeunload)': 'warn($event)' },
   template: `
     <h1 class="h3 mb-1">{{ i18n.t('rolesAndPermissions') }}</h1>
     <p class="text-secondary mb-4">{{ i18n.t(auth.can('ROLE_UPDATE') ? 'permissionsHint' : 'readOnly') }}</p>
@@ -26,7 +27,7 @@ import { AuditDetails } from './audit-details';
       } @else if (!loaded.hasValue()) {
         <div class="empty"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">{{ i18n.t('loading') }}</span></div></div>
       } @else {
-        <div class="table-responsive">
+        <div class="table-responsive matrix-scroll">
           <table class="table table-hover align-middle mb-0 matrix">
             <thead>
               <tr>
@@ -38,7 +39,7 @@ import { AuditDetails } from './audit-details';
             </thead>
             <tbody>
               @for (group of groups; track group.name) {
-              <tr class="group"><th scope="rowgroup" [attr.colspan]="roles().length + 1">{{ i18n.t(group.name) }}</th></tr>
+              <tr class="group"><th scope="rowgroup" [attr.colspan]="roles().length + 1"><span>{{ i18n.t(group.name) }}</span></th></tr>
               @for (permission of group.permissions; track permission) {
                 <tr>
                   <th scope="row">{{ i18n.t('permission.' + permission | textKey) }}</th>
@@ -80,6 +81,16 @@ import { AuditDetails } from './audit-details';
         }
       }
     </div>
+    <dialog #unsaved aria-labelledby="unsaved-title" (close)="answer(false)">
+      <div class="p-4">
+        <h2 id="unsaved-title" class="h5">{{ i18n.t('unsavedQuestion') }}</h2>
+        <p class="text-secondary mb-0">{{ i18n.t('unsavedExplain') }}</p>
+      </div>
+      <div class="dialog-footer">
+        <button class="btn btn-outline-secondary" (click)="unsaved.close()">{{ i18n.t('keepEditing') }}</button>
+        <button class="btn btn-danger" (click)="answer(true); unsaved.close()">{{ i18n.t('leavePage') }}</button>
+      </div>
+    </dialog>
   `,
 })
 export class RolesPage {
@@ -95,6 +106,28 @@ export class RolesPage {
   /** What is ticked on screen, starting from what was loaded. */
   protected readonly roles = linkedSignal<Role[]>(() => (this.loaded.hasValue() ? this.loaded.value() : []));
   protected readonly saving = signal(false);
+
+  private readonly unsaved = viewChild.required<ElementRef<HTMLDialogElement>>('unsaved');
+  private decide: ((leave: boolean) => void) | null = null;
+
+  /** Asks before another page is opened while something is not saved. Signing out never waits for this. */
+  mayLeave(): boolean | Promise<boolean> {
+    if (!this.auth.user() || this.changed().length === 0) return true;
+    this.answer(false);
+    const box = this.unsaved().nativeElement;
+    if (!box.open) box.showModal();
+    return new Promise((resolve) => (this.decide = resolve));
+  }
+
+  protected answer(leave: boolean): void {
+    this.decide?.(leave);
+    this.decide = null;
+  }
+
+  /** The browser's own question, for closing or reloading the tab. */
+  protected warn(event: Event): void {
+    if (this.changed().length > 0) event.preventDefault();
+  }
 
   protected editable(role: Role): boolean {
     return role.name !== 'SUPER_ADMIN' && this.auth.can('ROLE_UPDATE');

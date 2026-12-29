@@ -23,6 +23,7 @@ import { StudyGroupsCard } from './study-groups-card';
     @if (loaded.hasValue()) {
       @let child = loaded.value();
       @let user = child.user;
+      @let shownStatus = user.invited && user.status === 'ACTIVE' ? 'INVITED' : user.status;
       <header class="d-flex align-items-center gap-3 mb-4">
         <app-avatar [name]="child.firstName + ' ' + child.lastName" />
         <h1 class="h3 mb-0"><bdi>{{ child.firstName }} {{ child.lastName }}</bdi></h1>
@@ -51,11 +52,13 @@ import { StudyGroupsCard } from './study-groups-card';
             <div><dt>{{ i18n.t('relation') }}</dt><dd>{{ user.relation ? i18n.t('relation.' + user.relation | textKey) : '–' }}</dd></div>
             <div><dt>{{ i18n.t('phone') }}</dt><dd><bdi dir="ltr">{{ user.phone ?? '–' }}</bdi></dd></div>
             <div><dt>{{ i18n.t('email') }}</dt><dd><bdi>{{ user.email ?? '–' }}</bdi></dd></div>
-            <div><dt>{{ i18n.t('status') }}</dt><dd><span class="status" [attr.data-status]="user.status">{{ i18n.t('status.' + user.status | textKey) }}</span></dd></div>
+            <div><dt>{{ i18n.t('status') }}</dt><dd><span class="status" [attr.data-status]="shownStatus">{{ i18n.t('status.' + shownStatus | textKey) }}</span></dd></div>
           </dl>
         </section>
-        @if (auth.can('MEMBERSHIP_READ')) { <app-study-groups-card kind="CHILD" [grades]="grades.hasValue() ? grades.value() : undefined" [id]="child.id" /> }
-        @if (auth.can('MEMBERSHIP_READ')) { <app-memberships-card of="children" [id]="child.id" [editable]="auth.can('MEMBERSHIP_UPDATE')" /> }
+        @if (auth.can('MEMBERSHIP_READ')) {
+          <app-study-groups-card #groups kind="CHILD" [grades]="grades.hasValue() ? grades.value() : undefined" [id]="child.id" />
+          <app-memberships-card of="children" [id]="child.id" [editable]="auth.can('MEMBERSHIP_UPDATE')" (changed)="groups.reload()" />
+        }
         <app-audit-log-card kind="CHILD" [id]="child.id" />
       </div>
     } @else {

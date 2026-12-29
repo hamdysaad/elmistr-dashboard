@@ -19,7 +19,7 @@ import { Pager } from '../core/pager';
         @if (result.items.length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noStudents') }}</p> }
         @else {
           <div class="table-responsive border-top">
-            <table class="table align-middle mb-0">
+            <table class="table table-stack align-middle mb-0">
               <tbody>
                 @for (student of result.items; track student.kind + student.id) {
                   <tr>
@@ -28,7 +28,7 @@ import { Pager } from '../core/pager';
                       @if (student.managedBy) { <div class="small text-secondary">{{ i18n.t('managedBy') }} <bdi>{{ student.managedBy }}</bdi></div> }
                     </td>
                     <td><span class="role-tag">{{ i18n.t(student.kind === 'CHILD' ? 'child' : 'role.USER') }}</span></td>
-                    <td>@if (student.grade) { {{ student.grade | optionName: (grades.hasValue() ? grades.value() : undefined) }} } @else { – }</td>
+                    <td [attr.data-label]="i18n.t('grade')">@if (student.grade) { {{ student.grade | optionName: (grades.hasValue() ? grades.value() : undefined) }} } @else { – }</td>
                   </tr>
                 }
               </tbody>

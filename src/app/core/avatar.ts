@@ -1,9 +1,9 @@
 import { Component, computed, input } from '@angular/core';
 
-/** The first letters of a name in a circle. Decorative: the name is always written next to it. */
+/** The first letters of a name in a circle. Someone without a name yet gets an icon. Decorative: the name is always written next to it. */
 @Component({
   selector: 'app-avatar',
-  template: `{{ initials() }}`,
+  template: `@if (initials()) { {{ initials() }} } @else { <i class="bi bi-person"></i> }`,
   host: { class: 'avatar', 'aria-hidden': 'true' },
 })
 export class Avatar {

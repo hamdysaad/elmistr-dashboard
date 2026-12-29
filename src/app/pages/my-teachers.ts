@@ -35,7 +35,7 @@ import { SortHeader } from '../core/sort-header';
           </div>
         } @else {
           <div class="table-responsive" [class.refreshing]="teachers.isLoading()" [attr.aria-busy]="teachers.isLoading()">
-            <table class="table align-middle mb-0">
+            <table class="table table-stack align-middle mb-0">
               <thead>
                 <tr>
                   <th appSort="name" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('name') }}</th>
@@ -47,7 +47,7 @@ import { SortHeader } from '../core/sort-header';
                 @for (teacher of result.items; track teacher.id) {
                   <tr>
                     <td><div class="d-flex align-items-center gap-3"><app-avatar [name]="teacher.fullName" /><a class="row-link fw-medium" [routerLink]="['/my-teachers', teacher.id]"><bdi>{{ teacher.fullName }}</bdi></a></div></td>
-                    <td><div class="d-flex flex-wrap gap-1">@for (code of teacher.subjects; track code) { <span class="role-tag">{{ code | optionName: (subjects.hasValue() ? subjects.value() : undefined) }}</span> }</div></td>
+                    <td [attr.data-label]="i18n.t('subjects')"><div class="d-flex flex-wrap gap-1">@for (code of teacher.subjects; track code) { <span class="role-tag">{{ code | optionName: (subjects.hasValue() ? subjects.value() : undefined) }}</span> }</div></td>
                     <td class="text-end"><a class="btn btn-sm btn-outline-secondary" [routerLink]="['/my-teachers', teacher.id]">{{ i18n.t('details') }}</a></td>
                   </tr>
                 }

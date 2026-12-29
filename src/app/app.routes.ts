@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { Auth, requires, signedIn, signedOut } from './core/auth';
+import type { RolesPage } from './pages/roles';
 
 export const routes: Routes = [
   { path: 'login', canActivate: [signedOut], loadComponent: () => import('./pages/login').then((m) => m.LoginPage) },
@@ -18,7 +19,7 @@ export const routes: Routes = [
       { path: 'centers/:id', canActivate: [requires('CENTER_READ')], loadComponent: () => import('./pages/center').then((m) => m.CenterPage) },
       { path: 'grades', canActivate: [requires('GRADE_READ')], data: { kind: 'grades' }, loadComponent: () => import('./pages/catalog').then((m) => m.CatalogPage) },
       { path: 'subjects', canActivate: [requires('SUBJECT_READ')], data: { kind: 'subjects' }, loadComponent: () => import('./pages/catalog').then((m) => m.CatalogPage) },
-      { path: 'roles', canActivate: [requires('ROLE_READ')], loadComponent: () => import('./pages/roles').then((m) => m.RolesPage) },
+      { path: 'roles', canActivate: [requires('ROLE_READ')], canDeactivate: [(page: RolesPage) => page.mayLeave()], loadComponent: () => import('./pages/roles').then((m) => m.RolesPage) },
       { path: 'my-center', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-center').then((m) => m.MyCenterPage) },
       { path: 'my-teachers', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-teachers').then((m) => m.MyTeachersPage) },
       { path: 'my-teachers/:id', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-teacher').then((m) => m.MyTeacherPage) },

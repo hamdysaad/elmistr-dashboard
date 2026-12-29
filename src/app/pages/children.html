@@ -25,7 +25,7 @@
       </div>
     } @else {
       <div class="table-responsive" [class.refreshing]="children.isLoading()" [attr.aria-busy]="children.isLoading()">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-stack stack-pairs table-hover align-middle mb-0">
           <thead>
             <tr>
               <th appSort="name" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('name') }}</th>
@@ -45,13 +45,13 @@
                     <a class="row-link fw-medium" [routerLink]="['/children', child.id]"><bdi>{{ child.firstName }} {{ child.lastName }}</bdi></a>
                   </div>
                 </td>
-                <td>{{ child.grade | optionName: (grades.hasValue() ? grades.value() : undefined) }}</td>
-                <td>
+                <td [attr.data-label]="i18n.t('grade')">{{ child.grade | optionName: (grades.hasValue() ? grades.value() : undefined) }}</td>
+                <td [attr.data-label]="i18n.t('school')">
                   <bdi>{{ child.school ?? '–' }}</bdi>
                   @if (child.schoolType) { <div class="small text-secondary">{{ i18n.t('schoolType.' + child.schoolType | textKey) }}</div> }
                 </td>
-                <td><a [routerLink]="['/users', child.user.id]"><bdi>{{ child.user.fullName || i18n.t('notSignedUp') }}</bdi></a></td>
-                <td class="text-nowrap text-secondary">{{ i18n.date(child.createdAt) }}</td>
+                <td [attr.data-label]="i18n.t('role.USER')"><a [routerLink]="['/users', child.user.id]"><bdi>{{ child.user.fullName || i18n.t('notSignedUp') }}</bdi></a></td>
+                <td class="text-nowrap text-secondary" [attr.data-label]="i18n.t('added')">{{ i18n.date(child.createdAt) }}</td>
                 <td class="text-end"><a class="btn btn-sm btn-outline-secondary" [routerLink]="['/children', child.id]">{{ i18n.t('details') }}</a></td>
               </tr>
             }

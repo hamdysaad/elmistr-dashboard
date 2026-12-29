@@ -38,7 +38,7 @@ const CODES: Record<string, string> = {
           @if (result.items.length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noAuditLog') }}</p> }
           @else {
             <div class="table-responsive border-top">
-              <table class="table mb-0">
+              <table class="table table-stack mb-0">
                 <thead>
                   <tr>
                     <th scope="col">{{ i18n.t('when') }}</th>
@@ -49,13 +49,13 @@ const CODES: Record<string, string> = {
                 <tbody>
                   @for (entry of result.items; track entry.id) {
                     <tr>
-                      <td class="text-nowrap">{{ i18n.dateTime(entry.at) }}</td>
-                      <td>
+                      <td class="text-nowrap" [attr.data-label]="i18n.t('when')">{{ i18n.dateTime(entry.at) }}</td>
+                      <td [attr.data-label]="i18n.t('who')">
                         @if (entry.by; as person) {
                           @if (auth.can('USER_READ')) { <a class="row-link" [routerLink]="['/users', person.id]"><bdi>{{ person.fullName }}</bdi></a> } @else { <bdi>{{ person.fullName }}</bdi> }
                         } @else { <span class="text-secondary">{{ i18n.t('notSignedIn') }}</span> }
                       </td>
-                      <td class="audit-changes">
+                      <td class="audit-changes" [attr.data-label]="i18n.t('whatChanged')">
                         @switch (entry.action) {
                           @case ('CREATED') { {{ i18n.t('created') }} }
                           @case ('DELETED') { {{ i18n.t('deleted') }} }

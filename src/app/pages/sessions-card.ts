@@ -32,7 +32,7 @@ import { GroupDialog } from './group-dialog';
       @else if (details.value().groups.length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noGroups') }}</p> }
       @else {
         <div class="table-responsive border-top">
-          <table class="table align-middle mb-0">
+          <table class="table table-stack align-middle mb-0">
             <thead>
               <tr>
                 <th scope="col">{{ i18n.t('group') }}</th>
@@ -49,15 +49,15 @@ import { GroupDialog } from './group-dialog';
                     <button class="btn btn-link p-0 fw-medium text-start" (click)="dialog().open(teacherId(), group)"><bdi>{{ group.name }}</bdi></button>
                     <div class="small text-secondary">{{ group.grade | optionName: grades() }}</div>
                   </td>
-                  <td>
+                  <td [attr.data-label]="i18n.t('where')">
                     {{ i18n.t('place.' + group.place | textKey) }}
                     @if (group.center; as center) { <div class="small text-secondary"><bdi>{{ center.name }}</bdi></div> }
                   </td>
-                  <td>
+                  <td [attr.data-label]="i18n.t('slots')">
                     @for (slot of group.slots.slice(0, 3); track $index) { <div class="text-nowrap">{{ i18n.slot(slot) }}</div> }
                     @if (group.slots.length > 3) { <div class="small text-secondary">+{{ group.slots.length - 3 }} {{ i18n.t('more') }}</div> }
                   </td>
-                  <td class="text-nowrap">{{ group.studentCount }} {{ i18n.t('of') }} {{ group.seats }}</td>
+                  <td class="text-nowrap" [attr.data-label]="i18n.t('students')">{{ group.studentCount }} {{ i18n.t('of') }} {{ group.seats }}</td>
                   <td class="text-end">
                     <button class="btn btn-sm btn-outline-secondary" [attr.aria-label]="i18n.t('details') + ': ' + group.name" (click)="dialog().open(teacherId(), group)">{{ i18n.t('details') }}</button>
                   </td>

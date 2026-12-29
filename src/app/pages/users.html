@@ -37,7 +37,7 @@
       </div>
     } @else {
       <div class="table-responsive" [class.refreshing]="users.isLoading()" [attr.aria-busy]="users.isLoading()">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-stack stack-pairs table-hover align-middle mb-0">
           <thead>
             <tr>
               <th appSort="name" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('name') }}</th>
@@ -60,13 +60,16 @@
                     </div>
                   </div>
                 </td>
-                <td>
+                <td [attr.data-label]="i18n.t('roles')">
                   <div class="d-flex flex-wrap gap-1">
                     @for (item of user.roles; track item) { <span class="role-tag">{{ i18n.t('role.' + item | textKey) }}</span> }
                   </div>
                 </td>
-                <td><span class="status" [attr.data-status]="user.status">{{ i18n.t('status.' + user.status | textKey) }}</span></td>
-                <td class="text-nowrap text-secondary">{{ i18n.date(user.createdAt) }}</td>
+                <td [attr.data-label]="i18n.t('status')">
+                  @let shownStatus = user.invited && user.status === 'ACTIVE' ? 'INVITED' : user.status;
+                  <span class="status" [attr.data-status]="shownStatus">{{ i18n.t('status.' + shownStatus | textKey) }}</span>
+                </td>
+                <td class="text-nowrap text-secondary" [attr.data-label]="i18n.t('joined')">{{ i18n.date(user.createdAt) }}</td>
                 <td class="text-nowrap text-end">
                   @if (auth.canChangeStatus(user)) {
                     @switch (user.status) {

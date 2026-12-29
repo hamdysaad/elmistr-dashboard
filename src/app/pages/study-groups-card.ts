@@ -30,7 +30,7 @@ import { GroupDialog } from './group-dialog';
         @if (joined.value().length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noStudyGroups') }}</p> }
         @else {
           <div class="table-responsive border-top">
-            <table class="table align-middle mb-0">
+            <table class="table table-stack align-middle mb-0">
               <thead>
                 <tr>
                   <th scope="col">{{ i18n.t('group') }}</th>
@@ -47,17 +47,17 @@ import { GroupDialog } from './group-dialog';
                       <button class="btn btn-link p-0 fw-medium text-start" (click)="dialog.open(it.teacher.id, it.group)"><bdi>{{ it.group.name }}</bdi></button>
                       <div class="small"><a [routerLink]="[atMyCenter() ? '/my-teachers' : '/users', it.teacher.id]"><bdi>{{ it.teacher.fullName }}</bdi></a></div>
                     </td>
-                    <td>
+                    <td [attr.data-label]="i18n.t('session')">
                       <div class="text-nowrap">{{ i18n.day(it.session.startDate) }} –</div>
                       <div class="text-nowrap">{{ i18n.day(it.session.endDate) }}</div>
                       <span class="role-tag">{{ i18n.t('session.' + it.session.status | textKey) }}</span>
                     </td>
-                    <td>
+                    <td [attr.data-label]="i18n.t('where')">
                       {{ i18n.t('place.' + it.group.place | textKey) }}
                       @if (it.group.center; as center) { <div class="small text-secondary"><bdi>{{ center.name }}</bdi></div> }
                     </td>
-                    <td>@for (slot of it.group.slots; track $index) { <div class="text-nowrap">{{ i18n.slot(slot) }}</div> }</td>
-                    <td>
+                    <td [attr.data-label]="i18n.t('slots')">@for (slot of it.group.slots; track $index) { <div class="text-nowrap">{{ i18n.slot(slot) }}</div> }</td>
+                    <td [attr.data-label]="i18n.t('payment')">
                       {{ i18n.t('pays.' + it.paysFor | textKey) }}
                       @if (it.pricePerSession !== null) { <div class="small text-secondary">{{ it.pricePerSession }} {{ i18n.t('perSession') }}</div> }
                       @if (it.paidInCash) { <span class="role-tag">{{ i18n.t('paidInCash') }}</span> }
@@ -86,6 +86,12 @@ export class StudyGroupsCard {
     params: () => ({ kind: this.kind(), id: this.id(), atMyCenter: this.atMyCenter() }),
     stream: ({ params }) => this.api.studyGroups(params.kind, params.id, params.atMyCenter),
   });
+
+  /** For when something else on the page changed them. */
+  reload(): void {
+    this.joined.reload();
+  }
+
   private readonly all = computed(() => (this.joined.hasValue() ? this.joined.value() : []));
   /** One entry for each session. */
   protected readonly sessions = computed(() => this.all().filter((it, index, all) => all.findIndex((other) => other.session.id === it.session.id) === index));

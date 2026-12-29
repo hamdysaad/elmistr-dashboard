@@ -40,7 +40,7 @@ import { SessionsCard } from './sessions-card';
           </div>
           @if (teacher.prices.length > 0) {
             <div class="table-responsive border-top">
-              <table class="table align-middle mb-0">
+              <table class="table table-stack stack-pairs align-middle mb-0">
                 <caption class="caption-top px-3 pb-1">{{ i18n.t('pricesCaption') }}</caption>
                 <thead>
                   <tr>
@@ -54,11 +54,11 @@ import { SessionsCard } from './sessions-card';
                 <tbody>
                   @for (price of teacher.prices; track price.grade) {
                     <tr>
-                      <td>{{ price.grade | optionName: gradeNames() }}</td>
-                      <td>{{ price.oneSession }}</td>
-                      <td>{{ price.severalSessions }}</td>
-                      <td>{{ price.term }}</td>
-                      <td>{{ price.fullYear }}</td>
+                      <td [attr.data-label]="i18n.t('grade')">{{ price.grade | optionName: gradeNames() }}</td>
+                      <td [attr.data-label]="i18n.t('oneSession')">{{ price.oneSession }}</td>
+                      <td [attr.data-label]="i18n.t('severalSessions')">{{ price.severalSessions }}</td>
+                      <td [attr.data-label]="i18n.t('term')">{{ price.term }}</td>
+                      <td [attr.data-label]="i18n.t('fullYear')">{{ price.fullYear }}</td>
                     </tr>
                   }
                 </tbody>
@@ -76,13 +76,13 @@ import { SessionsCard } from './sessions-card';
             @if (result.items.length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noStudents') }}</p> }
             @else {
               <div class="table-responsive border-top">
-                <table class="table align-middle mb-0">
+                <table class="table table-stack align-middle mb-0">
                   <tbody>
                     @for (student of result.items; track student.kind + student.id) {
                       <tr>
                         <td><a class="row-link fw-medium" [routerLink]="['/my-students', student.kind, student.id]"><bdi>{{ student.fullName }}</bdi></a></td>
                         <td><span class="role-tag">{{ i18n.t(student.kind === 'CHILD' ? 'child' : 'role.USER') }}</span></td>
-                        <td>@if (student.grade) { {{ student.grade | optionName: gradeNames() }} } @else { – }</td>
+                        <td [attr.data-label]="i18n.t('grade')">@if (student.grade) { {{ student.grade | optionName: gradeNames() }} } @else { – }</td>
                       </tr>
                     }
                   </tbody>

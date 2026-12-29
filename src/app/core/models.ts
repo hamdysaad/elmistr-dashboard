@@ -180,7 +180,7 @@ export interface Student {
   id: number;
   fullName: string;
   grade: string | null;
-  /** The user who manages this child. */
+  /** The user who manages this child. Null for someone who only comes for a group. */
   managedBy: string | null;
 }
 
@@ -215,7 +215,7 @@ export type UpdateCenter = Partial<{ name: string; address: string; lat: number;
 export interface ChildDetails extends Child {
   createdAt: string | null;
   updatedAt: string | null;
-  user: Pick<User, 'id' | 'fullName' | 'email' | 'phone' | 'relation' | 'status'>;
+  user: Pick<User, 'id' | 'fullName' | 'email' | 'phone' | 'relation' | 'status' | 'invited'>;
 }
 
 export interface ChildFilter extends ListFilter {

@@ -41,7 +41,7 @@ import { StudentDialog } from './student-dialog';
           </div>
         } @else {
           <div class="table-responsive" [class.refreshing]="students.isLoading()" [attr.aria-busy]="students.isLoading()">
-            <table class="table align-middle mb-0">
+            <table class="table table-stack align-middle mb-0">
               <thead>
                 <tr>
                   <th appSort="name" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('name') }}</th>
@@ -58,8 +58,8 @@ import { StudentDialog } from './student-dialog';
                       @else { <bdi class="fw-medium">{{ student.fullName }}</bdi> }
                       @if (student.managedBy) { <div class="small text-secondary">{{ i18n.t('managedBy') }} <bdi>{{ student.managedBy }}</bdi></div> }
                     </td>
-                    <td><span class="role-tag">{{ i18n.t(student.kind === 'CHILD' ? 'child' : 'role.USER') }}</span></td>
-                    <td>@if (student.grade) { {{ student.grade | optionName: (grades.hasValue() ? grades.value() : undefined) }} } @else { – }</td>
+                    <td [attr.data-label]="i18n.t('type')"><span class="role-tag">{{ i18n.t(student.kind === 'CHILD' ? 'child' : 'role.USER') }}</span></td>
+                    <td [attr.data-label]="i18n.t('grade')">@if (student.grade) { {{ student.grade | optionName: (grades.hasValue() ? grades.value() : undefined) }} } @else { – }</td>
                     @if (auth.hasRole('CENTER')) { <td class="text-end"><a class="btn btn-sm btn-outline-secondary" [routerLink]="['/my-students', student.kind, student.id]">{{ i18n.t('details') }}</a></td> }
                   </tr>
                 }

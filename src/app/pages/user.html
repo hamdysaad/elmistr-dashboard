@@ -5,7 +5,8 @@
     <div class="d-flex align-items-center gap-3">
       <app-avatar [name]="user.fullName" />
       <h1 class="h3 mb-0"><bdi>{{ user.fullName || i18n.t('notSignedUp') }}</bdi></h1>
-      <span class="status" [attr.data-status]="user.status">{{ i18n.t('status.' + user.status | textKey) }}</span>
+      @let shownStatus = user.invited && user.status === 'ACTIVE' ? 'INVITED' : user.status;
+      <span class="status" [attr.data-status]="shownStatus">{{ i18n.t('status.' + shownStatus | textKey) }}</span>
     </div>
     <div class="d-flex flex-wrap gap-2">
       @if (auth.canEdit(user)) { <button class="btn btn-outline-secondary" (click)="dialog().open(user)">{{ i18n.t('edit') }}</button> }
@@ -108,7 +109,7 @@
           </div>
           @if (offer.prices.length > 0) {
             <div class="table-responsive border-top">
-              <table class="table align-middle mb-0">
+              <table class="table table-stack stack-pairs align-middle mb-0">
                 <caption class="caption-top px-3 pb-1">{{ i18n.t('pricesCaption') }}</caption>
                 <thead>
                   <tr>
@@ -123,12 +124,12 @@
                 <tbody>
                   @for (price of offer.prices; track price.grade + price.place) {
                     <tr>
-                      <td>{{ price.grade | optionName: grades() }}</td>
-                      <td>{{ i18n.t('place.' + price.place | textKey) }}</td>
-                      <td>{{ price.oneSession }}</td>
-                      <td>{{ price.severalSessions }}</td>
-                      <td>{{ price.term }}</td>
-                      <td>{{ price.fullYear }}</td>
+                      <td [attr.data-label]="i18n.t('grade')">{{ price.grade | optionName: grades() }}</td>
+                      <td [attr.data-label]="i18n.t('where')">{{ i18n.t('place.' + price.place | textKey) }}</td>
+                      <td [attr.data-label]="i18n.t('oneSession')">{{ price.oneSession }}</td>
+                      <td [attr.data-label]="i18n.t('severalSessions')">{{ price.severalSessions }}</td>
+                      <td [attr.data-label]="i18n.t('term')">{{ price.term }}</td>
+                      <td [attr.data-label]="i18n.t('fullYear')">{{ price.fullYear }}</td>
                     </tr>
                   }
                 </tbody>
@@ -149,7 +150,7 @@
         @if (centers().length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noTeacherCenters') }}</p> }
         @else {
           <div class="table-responsive border-top">
-            <table class="table align-middle mb-0">
+            <table class="table table-stack align-middle mb-0">
               <tbody>
                 @for (center of centers(); track center.id) {
                   <tr>
@@ -181,7 +182,7 @@
           @if (children.value().length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noChildren') }}</p> }
           @else {
             <div class="table-responsive border-top">
-              <table class="table align-middle mb-0">
+              <table class="table table-stack align-middle mb-0">
                 <thead>
                   <tr>
                     <th scope="col">{{ i18n.t('name') }}</th>
@@ -195,9 +196,9 @@
                   @for (child of children.value(); track child.id) {
                     <tr>
                       <td class="fw-medium"><a class="row-link" [routerLink]="['/children', child.id]"><bdi>{{ child.firstName }} {{ child.lastName }}</bdi></a></td>
-                      <td>{{ child.grade | optionName: grades() }}</td>
-                      <td>@if (child.schoolType) { {{ i18n.t('schoolType.' + child.schoolType | textKey) }} } @else { – }</td>
-                      <td><bdi>{{ child.school ?? '–' }}</bdi></td>
+                      <td [attr.data-label]="i18n.t('grade')">{{ child.grade | optionName: grades() }}</td>
+                      <td [attr.data-label]="i18n.t('schoolType')">@if (child.schoolType) { {{ i18n.t('schoolType.' + child.schoolType | textKey) }} } @else { – }</td>
+                      <td [attr.data-label]="i18n.t('school')"><bdi>{{ child.school ?? '–' }}</bdi></td>
                       <td class="text-end"><a class="btn btn-sm btn-outline-secondary" [routerLink]="['/children', child.id]">{{ i18n.t('details') }}</a></td>
                     </tr>
                   }
@@ -209,8 +210,8 @@
       </section>
     }
     @if (user.roles.includes('USER') && auth.can('MEMBERSHIP_READ')) {
-      <app-study-groups-card kind="USER" [grades]="grades()" [id]="user.id" />
-      <app-memberships-card of="users" [id]="user.id" [editable]="auth.canWith('MEMBERSHIP_UPDATE', user)" />
+      <app-study-groups-card #groups kind="USER" [grades]="grades()" [id]="user.id" />
+      <app-memberships-card of="users" [id]="user.id" [editable]="auth.canWith('MEMBERSHIP_UPDATE', user)" (changed)="groups.reload()" />
     }
     <app-audit-log-card kind="USER" [id]="user.id" />
   </div>

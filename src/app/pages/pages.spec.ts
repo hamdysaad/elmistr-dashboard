@@ -13,6 +13,7 @@ import { CentersPage } from './centers';
 import { ChildPage } from './child';
 import { MyStudentPage } from './my-student';
 import { MyTeacherPage } from './my-teacher';
+import { RolesPage } from './roles';
 import { UserPage } from './user';
 import { UsersPage } from './users';
 
@@ -44,6 +45,7 @@ describe('Management pages', () => {
             { path: 'my-teachers/:id', component: MyTeacherPage },
             { path: 'my-students/:kind/:id', component: MyStudentPage },
             { path: 'children/:id', component: ChildPage },
+            { path: 'roles', component: RolesPage, canDeactivate: [(page: RolesPage) => page.mayLeave()] },
           ],
           withComponentInputBinding(),
         ),
@@ -377,7 +379,69 @@ describe('Management pages', () => {
     await reply('/api/users/7/children', [{ id: 9, firstName: 'Yara', lastName: 'Hisham', grade: 'PREP_3', schoolType: null, school: null }]);
     expect(text()).toContain('Not signed up yet');
     expect(text()).toContain('Yara Hisham');
+    expect(harness.routeNativeElement!.querySelector('.status')!.textContent).toBe('Invited');
+    expect(harness.routeNativeElement!.querySelector('.avatar i')).not.toBeNull();
     expect(text()).not.toContain('schoolType');
+  });
+
+  it('asks before a student leaves a teacher, and then loads the groups again', async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+    TestBed.inject(Auth).user.set({ id: 1, roles: ['ADMIN'], permissions: ['CHILD_READ', 'MEMBERSHIP_READ', 'MEMBERSHIP_UPDATE'] } as unknown as User);
+    await harness.navigateByUrl('/children/3');
+    await reply('/api/children/3', {
+      id: 3, firstName: 'Omar', lastName: 'Sayed', grade: 'PREP_3', schoolType: null, school: null, createdAt: null, updatedAt: null,
+      user: { id: 9, fullName: '', email: null, phone: '+201001110009', relation: null, status: 'ACTIVE', invited: true },
+    });
+    await reply('/api/children/3/study-groups', []);
+    await reply('/api/children/3/memberships', { teachers: [{ id: 7, fullName: 'Mariam Adel', subjects: [] }], centers: [] });
+    expect(harness.routeNativeElement!.querySelector('.status')!.textContent).toBe('Invited');
+
+    const press = async (scope: string) => {
+      [...harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>(`app-memberships-card ${scope} button`)].find((it) => it.textContent!.trim() === 'Remove')!.click();
+      await settle();
+      harness.detectChanges();
+    };
+    await press('table');
+    expect(text()).toContain("The student also leaves this teacher's groups");
+    server.expectNone((request) => request.method === 'DELETE');
+    await press('dialog');
+    server.expectOne({ method: 'DELETE', url: '/api/children/3/teachers/7' }).flush(null);
+    await settle();
+    harness.detectChanges();
+    server.expectOne('/api/children/3/memberships');
+    server.expectOne('/api/children/3/study-groups');
+  });
+
+  it('asks before leaving permissions that are not saved, except when signing out', async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+    const auth = TestBed.inject(Auth);
+    const router = TestBed.inject(Router);
+    auth.user.set({ id: 1, roles: ['SUPER_ADMIN'], permissions: ['ROLE_READ', 'ROLE_UPDATE'] } as unknown as User);
+    await harness.navigateByUrl('/roles');
+    await reply('/api/roles', [{ id: 2, name: 'ADMIN', permissions: ['USER_READ'] }]);
+    const press = (label: string) => [...harness.routeNativeElement!.querySelectorAll('dialog button')].find((it) => it.textContent!.trim() === label)! as HTMLButtonElement;
+    harness.routeNativeElement!.querySelector<HTMLInputElement>('.matrix input')!.click();
+    harness.detectChanges();
+
+    const stays = router.navigateByUrl('/users');
+    await settle();
+    press('Keep editing').click();
+    harness.routeNativeElement!.querySelector('dialog')!.dispatchEvent(new Event('close'));
+    expect(await stays).toBe(false);
+    expect(router.url).toBe('/roles');
+
+    const leaves = router.navigateByUrl('/users');
+    await settle();
+    press('Leave').click();
+    expect(await leaves).toBe(true);
+
+    await harness.navigateByUrl('/roles');
+    await reply('/api/roles', [{ id: 2, name: 'ADMIN', permissions: ['USER_READ'] }]);
+    harness.routeNativeElement!.querySelector<HTMLInputElement>('.matrix input')!.click();
+    auth.user.set(null);
+    expect(await router.navigateByUrl('/users')).toBe(true);
   });
 
   it('does not ask for the audit log without permission', async () => {

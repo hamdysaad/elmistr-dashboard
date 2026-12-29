@@ -30,7 +30,7 @@
       </div>
     } @else {
       <div class="table-responsive" [class.refreshing]="entries.isLoading()" [attr.aria-busy]="entries.isLoading()">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-stack stack-pairs table-hover align-middle mb-0">
           <thead>
             <tr>
               <th appSort="sortOrder" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('order') }}</th>
@@ -44,11 +44,11 @@
           <tbody>
             @for (item of result.items; track item.id) {
               <tr>
-                <td class="text-secondary">{{ item.sortOrder }}</td>
-                <td class="fw-medium"><bdi>{{ item.nameEn }}</bdi></td>
-                <td class="fw-medium"><bdi>{{ item.nameAr }}</bdi></td>
-                <td><code dir="ltr">{{ item.code }}</code></td>
-                <td>
+                <td class="text-secondary" [attr.data-label]="i18n.t('order')">{{ item.sortOrder }}</td>
+                <td class="fw-medium" [attr.data-label]="i18n.t('nameEn')"><bdi>{{ item.nameEn }}</bdi></td>
+                <td class="fw-medium" [attr.data-label]="i18n.t('nameAr')"><bdi>{{ item.nameAr }}</bdi></td>
+                <td [attr.data-label]="i18n.t('code')"><code dir="ltr">{{ item.code }}</code></td>
+                <td [attr.data-label]="i18n.t('canBeChosen')">
                   <div class="form-switch">
                     <input type="checkbox" class="form-check-input" [checked]="item.active" [disabled]="busy() || !may('UPDATE')" (change)="setActive(item, $event)" [attr.aria-label]="i18n.t('canBeChosen') + ': ' + item.nameEn" />
                   </div>

@@ -27,7 +27,7 @@
       </div>
     } @else {
       <div class="table-responsive" [class.refreshing]="centers.isLoading()" [attr.aria-busy]="centers.isLoading()">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-stack stack-pairs table-hover align-middle mb-0">
           <thead>
             <tr>
               <th appSort="name" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('centerName') }}</th>
@@ -44,9 +44,9 @@
                   <a class="row-link fw-medium" [routerLink]="['/centers', center.id]"><bdi>{{ center.name }}</bdi></a>
                   <div class="small text-secondary"><bdi>{{ center.address }}</bdi></div>
                 </td>
-                <td>{{ center.teacherCount }}</td>
-                <td class="text-nowrap text-secondary">{{ i18n.date(center.createdAt) }}</td>
-                <td>
+                <td [attr.data-label]="i18n.t('teachers')">{{ center.teacherCount }}</td>
+                <td class="text-nowrap text-secondary" [attr.data-label]="i18n.t('added')">{{ i18n.date(center.createdAt) }}</td>
+                <td [attr.data-label]="i18n.t('active')">
                   <div class="form-switch">
                     <input type="checkbox" class="form-check-input" [checked]="center.active" [disabled]="busy() || !auth.can('CENTER_STATUS_UPDATE')" (change)="setActive(center, $event)" [attr.aria-label]="i18n.t('active') + ': ' + center.name" />
                   </div>
