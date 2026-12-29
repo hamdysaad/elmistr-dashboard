@@ -40,6 +40,9 @@ import { I18n } from '../core/i18n';
             @if (auth.can('ROLE_READ')) {
               <a routerLink="/roles" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-shield-lock" aria-hidden="true"></i>{{ i18n.t('rolesAndPermissions') }}</a>
             }
+            @if (auth.can('RECORD_RESTORE')) {
+              <a routerLink="/deleted" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-trash3" aria-hidden="true"></i>{{ i18n.t('deletedRecords') }}</a>
+            }
             @if (auth.can('MY_CENTER_READ')) {
               <a routerLink="/my-center" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-building" aria-hidden="true"></i>{{ i18n.t('myCenter') }}</a>
               <a routerLink="/my-teachers" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-person-video3" aria-hidden="true"></i>{{ i18n.t('myTeachers') }}</a>

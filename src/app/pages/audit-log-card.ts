@@ -59,6 +59,7 @@ const CODES: Record<string, string> = {
                         @switch (entry.action) {
                           @case ('CREATED') { {{ i18n.t('created') }} }
                           @case ('DELETED') { {{ i18n.t('deleted') }} }
+                          @case ('RESTORED') { {{ i18n.t('restored') }} }
                           @default {
                             @for (change of entry.changes; track change.field) {
                               @if (change.field === 'password') { <div>{{ i18n.t('passwordWasChanged') }}</div> }

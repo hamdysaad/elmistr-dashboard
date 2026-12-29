@@ -7,10 +7,11 @@ import { Auth } from '../core/auth';
 import { changesInterceptor } from '../core/changes';
 import { I18n } from '../core/i18n';
 import { visiblePages } from '../core/pager';
-import { Permission, User } from '../core/models';
+import { BaseResponse, Permission, User } from '../core/models';
 import { CatalogPage } from './catalog';
 import { CentersPage } from './centers';
 import { ChildPage } from './child';
+import { DeletedPage } from './deleted';
 import { MyStudentPage } from './my-student';
 import { MyTeacherPage } from './my-teacher';
 import { RolesPage } from './roles';
@@ -23,6 +24,7 @@ const teacher = {
   status: 'PENDING_APPROVAL', roles: ['TEACHER'], permissions: [], reviewRequestedAt: '2026-01-01T00:00:00Z', rejectionReason: null,
 };
 
+const ok = <T>(data: T): BaseResponse<T> => ({ success: true, code: null, message: null, data, errors: {} });
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 describe('Management pages', () => {
@@ -45,6 +47,7 @@ describe('Management pages', () => {
             { path: 'my-teachers/:id', component: MyTeacherPage },
             { path: 'my-students/:kind/:id', component: MyStudentPage },
             { path: 'children/:id', component: ChildPage },
+            { path: 'deleted', component: DeletedPage },
             { path: 'roles', component: RolesPage, canDeactivate: [(page: RolesPage) => page.mayLeave()] },
           ],
           withComponentInputBinding(),
@@ -60,7 +63,7 @@ describe('Management pages', () => {
   const buttons = () => [...harness.routeNativeElement!.querySelectorAll('header button')].map((it) => it.textContent!.trim());
 
   async function reply(url: string, body: unknown): Promise<void> {
-    server.expectOne((request) => request.url === url).flush(body as object);
+    server.expectOne((request) => request.url === url).flush(ok(body));
     await settle();
     harness.detectChanges();
   }
@@ -124,7 +127,7 @@ describe('Management pages', () => {
     expect(TestBed.inject(Router).url).toBe('/users');
     const last = asked();
     expect(last.request.params.toString()).toBe('size=100');
-    last.flush({ ...list, page: 0, size: 100, totalPages: 1 });
+    last.flush(ok({ ...list, page: 0, size: 100, totalPages: 1 }));
     expect(localStorage.getItem('elmistr.perPage')).toBe('100');
 
     await harness.navigateByUrl('/subjects');
@@ -132,7 +135,7 @@ describe('Management pages', () => {
     expect(other.request.params.get('size')).toBe('100'); // One choice for all lists.
 
     await harness.navigateByUrl('/users?page=4');
-    asked().flush({ ...list, items: [], page: 4, size: 10 });
+    asked().flush(ok({ ...list, items: [], page: 4, size: 10 }));
     await settle();
     harness.detectChanges();
     await settle();
@@ -164,7 +167,7 @@ describe('Management pages', () => {
     const profile = { about: null, yearsOfExperience: null, takingNewStudents: true, grades: [], subjects: [] };
     const show = async (...permissions: Permission[]) => {
       await openTeacher(...permissions);
-      server.expectOne('/api/users/7/teacher-profile').flush(profile);
+      server.expectOne('/api/users/7/teacher-profile').flush(ok(profile));
       await reply('/api/users/7/places-and-prices', offer);
     };
     await show('USER_READ');
@@ -406,7 +409,7 @@ describe('Management pages', () => {
     expect(text()).toContain("The student also leaves this teacher's groups");
     server.expectNone((request) => request.method === 'DELETE');
     await press('dialog');
-    server.expectOne({ method: 'DELETE', url: '/api/children/3/teachers/7' }).flush(null);
+    server.expectOne({ method: 'DELETE', url: '/api/children/3/teachers/7' }).flush(ok(null));
     await settle();
     harness.detectChanges();
     server.expectOne('/api/children/3/memberships');
@@ -442,6 +445,27 @@ describe('Management pages', () => {
     harness.routeNativeElement!.querySelector<HTMLInputElement>('.matrix input')!.click();
     auth.user.set(null);
     expect(await router.navigateByUrl('/users')).toBe(true);
+  });
+
+  it('lists deleted records by kind and restores one', async () => {
+    const group = { id: 9, name: 'Prep 3 A', owner: { id: 7, fullName: 'Mariam Adel' }, startDate: '2026-09-01', endDate: '2027-06-30', deletedAt: '2026-12-29T10:00:00Z', deletedBy: { id: 7, fullName: 'Mariam Adel' } };
+    const list = (items: unknown[]) => ({ items, page: 0, size: 10, totalItems: items.length, totalPages: items.length });
+    await harness.navigateByUrl('/deleted?kind=nonsense');
+    await reply('/api/deleted/CHILD', list([]));
+    expect(text()).toContain('Nothing was deleted here');
+
+    await harness.navigateByUrl('/deleted?kind=GROUP');
+    await reply('/api/deleted/GROUP', list([group]));
+    expect(text()).toContain('Prep 3 A');
+    expect(text()).toContain('1 Sept 2026 – 30 Jun 2027');
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('tbody button')!.click();
+    const request = server.expectOne('/api/deleted/GROUP/9/restore');
+    expect(request.request.method).toBe('POST');
+    request.flush(ok(null));
+    await settle();
+    harness.detectChanges();
+    await reply('/api/deleted/GROUP', list([]));
+    expect(text()).not.toContain('Prep 3 A');
   });
 
   it('does not ask for the audit log without permission', async () => {

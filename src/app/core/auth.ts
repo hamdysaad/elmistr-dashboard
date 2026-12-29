@@ -4,14 +4,14 @@ import { CanActivateFn, Router } from '@angular/router';
 import { catchError, firstValueFrom, from, switchMap, throwError } from 'rxjs';
 import { I18n } from './i18n';
 import { ListMemory } from './list-memory';
-import { AuthResponse, Permission, RoleName, User, appliesTo, isPrivileged } from './models';
+import { appliesTo, AuthResponse, BaseResponse, isPrivileged, Permission, RoleName, User } from './models';
 
 const REFRESH_KEY = 'elmistr.refreshToken';
 
 /** An account needs one of these permissions to use the dashboard. The first one it has is its home page. */
 const HOME_PAGES: [Permission, string][] = [
   ['USER_READ', '/users'], ['ROLE_READ', '/roles'], ['GRADE_READ', '/grades'], ['SUBJECT_READ', '/subjects'],
-  ['CENTER_READ', '/centers'], ['CHILD_READ', '/children'],
+  ['CENTER_READ', '/centers'], ['CHILD_READ', '/children'], ['RECORD_RESTORE', '/deleted'],
 ];
 const OWN_HOME_PAGES: [Permission, string][] = [['MY_CENTER_READ', '/my-center'], ['MY_STUDENTS_READ', '/my-students']];
 
@@ -68,7 +68,7 @@ export class Auth {
 
   /** Returns false when the account is valid but has nothing to do in this dashboard. */
   async signIn(identifier: string, password: string): Promise<boolean> {
-    this.accept(await firstValueFrom(this.http.post<AuthResponse>('/api/auth/login', { identifier, password })));
+    this.accept(await firstValueFrom(this.http.post<BaseResponse<AuthResponse>>('/api/auth/login', { identifier, password })));
     if (this.ownHome()) return true;
     this.revokeAndForget();
     return false;
@@ -94,7 +94,7 @@ export class Auth {
   private async doRefresh(): Promise<void> {
     const refreshToken = sessionStorage.getItem(REFRESH_KEY);
     try {
-      this.accept(await firstValueFrom(this.http.post<AuthResponse>('/api/auth/refresh', { refreshToken })));
+      this.accept(await firstValueFrom(this.http.post<BaseResponse<AuthResponse>>('/api/auth/refresh', { refreshToken })));
     } catch (error) {
       // Only a refusal ends the session. A network problem may pass.
       const status = error instanceof HttpErrorResponse ? error.status : 0;
@@ -106,7 +106,7 @@ export class Auth {
     }
   }
 
-  private accept(response: AuthResponse): void {
+  private accept({ data: response }: BaseResponse<AuthResponse>): void {
     if (!response.tokens) throw new Error('The account cannot sign in yet');
     this.accessToken = response.tokens.accessToken;
     sessionStorage.setItem(REFRESH_KEY, response.tokens.refreshToken);

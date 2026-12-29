@@ -1,3 +1,13 @@
+/** What every endpoint answers with, except those that send a file. */
+export interface BaseResponse<T> {
+  success: boolean;
+  /** Which error it is. Null when it worked. */
+  code: string | null;
+  message: string | null;
+  data: T;
+  errors: Record<string, string>;
+}
+
 export const ROLES = ['SUPER_ADMIN', 'ADMIN', 'CENTER', 'TEACHER', 'USER'] as const;
 export type RoleName = (typeof ROLES)[number];
 
@@ -17,7 +27,7 @@ export const PERMISSION_GROUPS = [
   },
   { name: 'grades', permissions: ['GRADE_READ', 'GRADE_CREATE', 'GRADE_UPDATE', 'GRADE_DELETE'] },
   { name: 'subjects', permissions: ['SUBJECT_READ', 'SUBJECT_CREATE', 'SUBJECT_UPDATE', 'SUBJECT_DELETE'] },
-  { name: 'rolesAndPermissions', permissions: ['ROLE_READ', 'ROLE_UPDATE', 'AUDIT_READ'] },
+  { name: 'rolesAndPermissions', permissions: ['ROLE_READ', 'ROLE_UPDATE', 'AUDIT_READ', 'RECORD_RESTORE'] },
   {
     name: 'ownData',
     permissions: [
@@ -271,11 +281,28 @@ export interface AuditChange {
 
 export interface AuditLogEntry {
   id: number;
-  action: 'CREATED' | 'UPDATED' | 'DELETED';
+  action: 'CREATED' | 'UPDATED' | 'DELETED' | 'RESTORED';
   at: string;
   /** Null when nobody was signed in, such as someone who registered. */
   by: Pick<User, 'id' | 'fullName'> | null;
   changes: AuditChange[];
+}
+
+/** What can be restored. Every kind needs a tab and a hint in i18n. */
+export const DELETED_KINDS = ['CHILD', 'SESSION', 'GROUP', 'CENTER', 'GRADE', 'SUBJECT'] as const;
+export type DeletedKind = (typeof DELETED_KINDS)[number];
+
+export interface DeletedRecord {
+  id: number;
+  /** Null for a session. */
+  name: string | null;
+  /** Who manages the child, or the teacher of the session or group. */
+  owner: Pick<User, 'id' | 'fullName'> | null;
+  /** Only for sessions and groups. */
+  startDate: string | null;
+  endDate: string | null;
+  deletedAt: string;
+  deletedBy: Pick<User, 'id' | 'fullName'> | null;
 }
 
 export interface Page<T> {

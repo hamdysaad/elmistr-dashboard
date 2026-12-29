@@ -108,7 +108,7 @@ export class ForgotPasswordPage {
   private async send(): Promise<void> {
     switch (this.step()) {
       case 'account':
-        this.notice.set((await firstValueFrom(this.api.forgotPassword(this.identifier().trim()))).message);
+        this.notice.set(await firstValueFrom(this.api.forgotPassword(this.identifier().trim())));
         this.step.set('code');
         break;
       case 'code':

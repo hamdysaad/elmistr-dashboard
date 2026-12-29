@@ -5,8 +5,9 @@ import { provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Auth, apiInterceptor } from './auth';
 import { I18n } from './i18n';
-import { Permission } from './models';
+import { BaseResponse, Permission } from './models';
 
+const ok = <T>(data: T): BaseResponse<T> => ({ success: true, code: null, message: null, data, errors: {} });
 const reply = (n: number, permissions: Permission[] = ['USER_READ']) => ({
   user: { id: 1, fullName: 'A', roles: ['ADMIN'], permissions },
   tokens: { accessToken: `access-${n}`, refreshToken: `refresh-${n}`, expiresInSeconds: 900 },
@@ -38,7 +39,7 @@ describe('Auth', () => {
 
   async function signIn(): Promise<void> {
     const done = auth.signIn('a@b.test', 'password');
-    server.expectOne('/api/auth/login').flush(reply(1));
+    server.expectOne('/api/auth/login').flush(ok(reply(1)));
     expect(await done).toBe(true);
   }
 
@@ -58,7 +59,7 @@ describe('Auth', () => {
     server.expectOne('/api/b').flush(null, unauthorized);
     const refresh = server.expectOne('/api/auth/refresh');
     expect(refresh.request.body).toEqual({ refreshToken: 'refresh-1' });
-    refresh.flush(reply(2));
+    refresh.flush(ok(reply(2)));
     await settle();
     for (const url of ['/api/a', '/api/b']) {
       const retry = server.expectOne(url);
@@ -86,7 +87,7 @@ describe('Auth', () => {
     for (const [role, home] of [['TEACHER', '/my-students'], ['CENTER', '/my-center']] as const) {
       const done = auth.signIn('own@b.test', 'password');
       const { user, tokens } = reply(1, role === 'CENTER' ? ['MY_STUDENTS_READ', 'MY_CENTER_READ'] : ['MY_STUDENTS_READ']);
-      server.expectOne('/api/auth/login').flush({ user: { ...user, roles: [role] }, tokens });
+      server.expectOne('/api/auth/login').flush(ok({ user: { ...user, roles: [role] }, tokens }));
       expect(await done).toBe(true);
       expect(auth.homeUrl()).toBe(home);
     }
@@ -94,9 +95,9 @@ describe('Auth', () => {
 
   it('turns away accounts with no admin permissions', async () => {
     const done = auth.signIn('student@b.test', 'password');
-    server.expectOne('/api/auth/login').flush(reply(1, []));
+    server.expectOne('/api/auth/login').flush(ok(reply(1, [])));
     expect(await done).toBe(false);
     expect(auth.user()).toBeNull();
-    server.expectOne('/api/auth/logout').flush(null);
+    server.expectOne('/api/auth/logout').flush(ok(null));
   });
 });
