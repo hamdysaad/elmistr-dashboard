@@ -128,6 +128,13 @@ export interface GroupStudent {
   pricePerSession: number | null;
 }
 
+/** A group that a student is in, with its teacher and session. */
+export interface StudyGroup extends Pick<GroupStudent, 'paysFor' | 'paidInCash' | 'pricePerSession'> {
+  teacher: TeacherOption;
+  session: Pick<TeachingSession, 'id' | 'startDate' | 'endDate' | 'status'>;
+  group: TeachingGroup;
+}
+
 export interface Child {
   id: number;
   firstName: string;
@@ -184,6 +191,8 @@ export interface CenterStudent extends Student {
   relation: User['relation'];
   /** Only those who also teach at this center. */
   teachers: TeacherOption[];
+  /** False for someone who only comes for a group that meets at the center. */
+  ownStudent: boolean;
 }
 
 /** A teacher as their center sees them. */

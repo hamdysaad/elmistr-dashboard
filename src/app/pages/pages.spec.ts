@@ -10,6 +10,8 @@ import { visiblePages } from '../core/pager';
 import { Permission, User } from '../core/models';
 import { CatalogPage } from './catalog';
 import { CentersPage } from './centers';
+import { ChildPage } from './child';
+import { MyStudentPage } from './my-student';
 import { MyTeacherPage } from './my-teacher';
 import { UserPage } from './user';
 import { UsersPage } from './users';
@@ -40,6 +42,8 @@ describe('Management pages', () => {
             { path: 'centers', component: CentersPage },
             { path: 'users/:id', component: UserPage },
             { path: 'my-teachers/:id', component: MyTeacherPage },
+            { path: 'my-students/:kind/:id', component: MyStudentPage },
+            { path: 'children/:id', component: ChildPage },
           ],
           withComponentInputBinding(),
         ),
@@ -300,7 +304,70 @@ describe('Management pages', () => {
     await reply('/api/me/center/teachers/7/groups/8', { group, students: [{ kind: 'CHILD', id: 9, fullName: 'Yara Hisham', paysFor: 'TERM', paidInCash: false, pricePerSession: null }] });
     expect(card.textContent).toContain('Yara Hisham');
     expect(card.querySelector('dialog')!.textContent).toMatch(/Friday 6:00 pm, 120 minutes/i);
-    expect(card.querySelector('li a')).toBeNull();
+    expect(card.querySelector('li a')!.getAttribute('href')).toBe('/my-students/CHILD/9');
+  });
+
+  it('shows the groups and sessions of a student to an admin and a center', async () => {
+    const joined = {
+      teacher: { id: 7, fullName: 'Mariam Adel', subjects: [] },
+      session: { id: 5, startDate: '2021-09-01', endDate: '2999-06-30', status: 'OPEN' },
+      group: { id: 8, name: 'Prep 3 B', grade: 'PREP_3', place: 'CENTER', center: { id: 3, name: 'Nile Center' }, seats: 12, studentCount: 2, price: null, slots: [{ day: 'FRIDAY', date: null, startTime: '18:00', minutes: 120 }] },
+      paysFor: 'TERM', paidInCash: true, pricePerSession: 150,
+    };
+    const card = () => harness.routeNativeElement!.querySelector('app-study-groups-card')!;
+    const check = (teacherLink: string) => {
+      for (const words of ['Prep 3 B', 'Mariam Adel', '1 Sept 2021', 'Open', 'Nile Center', 'Pays for a term', '150 EGP per session', 'Paid in cash']) expect(card().textContent).toContain(words);
+      expect(card().textContent).toMatch(/Friday 6:00 pm, 120 minutes, every week/i);
+      expect(card().querySelector('a')!.getAttribute('href')).toBe(teacherLink);
+    };
+    TestBed.inject(Auth).user.set({ id: 1, roles: ['ADMIN'], permissions: ['CHILD_READ', 'MEMBERSHIP_READ'] } as unknown as User);
+    await harness.navigateByUrl('/children/9');
+    const child = { id: 9, firstName: 'Yara', lastName: 'Hisham', grade: 'PREP_3', schoolType: null, school: null, createdAt: null, updatedAt: null };
+    await reply('/api/children/9', { ...child, user: { id: 2, fullName: '', email: null, phone: null, relation: null, status: 'ACTIVE' } });
+    const older = {
+      ...joined, teacher: { id: 6, fullName: 'Tarek Fouad', subjects: [] }, group: { ...joined.group, id: 4, name: 'Prep 2 A' },
+      session: { id: 3, startDate: '2020-09-01', endDate: '2021-06-30', status: 'SAVED' },
+    };
+    await reply('/api/children/9/study-groups', [joined, older]);
+    check('/users/7');
+    const box = card().querySelector('select')!;
+    expect([...box.options].map((it) => it.textContent!.trim())).toEqual([
+      'All sessions', '1 Sept 2021 – 30 Jun 2999 · Mariam Adel', '1 Sept 2020 – 30 Jun 2021 · Tarek Fouad',
+    ]);
+    const names = async (index: number) => {
+      box.selectedIndex = index;
+      box.dispatchEvent(new Event('change'));
+      await settle();
+      harness.detectChanges();
+      return [...card().querySelectorAll('tbody button')].map((it) => it.textContent);
+    };
+    expect(await names(2)).toEqual(['Prep 2 A']);
+    expect(await names(1)).toEqual(['Prep 3 B']);
+    expect(await names(0)).toEqual(['Prep 3 B', 'Prep 2 A']);
+    // A group opens with its slots and everyone in it.
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    const openGroup = async (url: string) => {
+      card().querySelector<HTMLButtonElement>('tbody button')!.click();
+      await settle();
+      harness.detectChanges();
+      const other = { kind: 'CHILD', id: 10, fullName: 'Omar Sayed', paysFor: 'ONE_SESSION', paidInCash: false, pricePerSession: 180 };
+      await reply(url, { group: joined.group, students: [other] });
+      const dialog = card().querySelector('dialog')!;
+      expect(dialog.textContent).toMatch(/Prep 3 B.*2 of 12.*Friday 6:00 pm, 120 minutes, every week.*Omar Sayed/is);
+      return dialog.querySelector('li a')!.getAttribute('href');
+    };
+    expect(await openGroup('/api/users/7/groups/8')).toBe('/children/10');
+
+    TestBed.inject(Auth).user.set({ id: 1, roles: ['CENTER'], permissions: ['MY_CENTER_READ', 'MY_STUDENTS_READ', 'MY_STUDENTS_UPDATE'] } as unknown as User);
+    await harness.navigateByUrl('/my-students/CHILD/9');
+    const student = { kind: 'CHILD', id: 9, fullName: 'Yara Hisham', grade: 'PREP_3', managedBy: '', schoolType: null, school: null, relation: null, teachers: [], ownStudent: false };
+    await reply('/api/me/center/students/CHILD/9', student);
+    await reply('/api/me/center/students/CHILD/9/study-groups', [joined]);
+    check('/my-teachers/7');
+    expect(card().querySelectorAll('select option').length).toBe(2); // Also with one session, so the filter is always in its place.
+    expect(await openGroup('/api/me/center/teachers/7/groups/8')).toBe('/my-students/CHILD/10');
+    // Not on the center's own list, so there is nothing to remove.
+    expect(buttons()).toEqual([]);
   });
 
   it('explains an invited parent, who has no name yet', async () => {

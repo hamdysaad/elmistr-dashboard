@@ -209,6 +209,7 @@
       </section>
     }
     @if (user.roles.includes('USER') && auth.can('MEMBERSHIP_READ')) {
+      <app-study-groups-card kind="USER" [grades]="grades()" [id]="user.id" />
       <app-memberships-card of="users" [id]="user.id" [editable]="auth.canWith('MEMBERSHIP_UPDATE', user)" />
     }
     <app-audit-log-card kind="USER" [id]="user.id" />

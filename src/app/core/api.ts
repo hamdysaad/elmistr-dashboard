@@ -5,7 +5,7 @@ import { I18n } from './i18n';
 import {
   Audit, AuditedKind, AuditLogEntry, CatalogEntry, CatalogFilter, CatalogKind, CatalogOption, Center, CenterMedia,
   CenterOption, CenterStudent, CenterTeacher, Child, ChildDetails, ChildFilter, CreateCatalogEntry, CreateUser,
-  GroupStudent, ListFilter, Memberships, Page, Permission, PlacesAndPrices, Role, RoleName, Student, TeacherFile,
+  GroupStudent, ListFilter, Memberships, Page, Permission, PlacesAndPrices, Role, RoleName, Student, StudyGroup, TeacherFile,
   TeacherOption, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry, UpdateCenter, UpdateUser, User,
   UserFilter, UserStatus,
 } from './models';
@@ -139,6 +139,12 @@ export class Api {
 
   myCenterTeacherStudents(id: number, page: number): Observable<Page<Student>> {
     return this.http.get<Page<Student>>(`/api/me/center/teachers/${id}/students`, { params: listParams({ page }) });
+  }
+
+  /** For a center account, only the groups that meet there. */
+  studyGroups(kind: Student['kind'], id: number, atMyCenter: boolean): Observable<StudyGroup[]> {
+    const student = atMyCenter ? `/api/me/center/students/${kind}/${id}` : `/api/${kind === 'CHILD' ? 'children' : 'users'}/${id}`;
+    return this.http.get<StudyGroup[]>(`${student}/study-groups`);
   }
 
   myCenterStudent(kind: Student['kind'], id: number): Observable<CenterStudent> {

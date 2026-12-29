@@ -12,11 +12,12 @@ import { Student } from '../core/models';
 import { OptionNamePipe } from '../core/option-name.pipe';
 import { TextKeyPipe } from '../core/text-key.pipe';
 import { Toast } from '../core/toast';
+import { StudyGroupsCard } from './study-groups-card';
 
 /** A student of the center that is signed in. */
 @Component({
   selector: 'app-my-student',
-  imports: [Avatar, BackLink, LoadState, OptionNamePipe, RouterLink, TextKeyPipe],
+  imports: [Avatar, BackLink, LoadState, OptionNamePipe, RouterLink, StudyGroupsCard, TextKeyPipe],
   template: `
     <app-back-link list="/my-students">{{ i18n.t('myStudents') }}</app-back-link>
     @if (loaded.hasValue()) {
@@ -25,7 +26,7 @@ import { Toast } from '../core/toast';
         <app-avatar [name]="student.fullName" />
         <h1 class="h3 mb-0"><bdi>{{ student.fullName }}</bdi></h1>
         <span class="role-tag">{{ i18n.t(student.kind === 'CHILD' ? 'child' : 'role.USER') }}</span>
-        @if (auth.can('MY_STUDENTS_UPDATE')) { <button class="btn btn-outline-secondary ms-auto" (click)="confirm.showModal()">{{ i18n.t('remove') }}</button> }
+        @if (student.ownStudent && auth.can('MY_STUDENTS_UPDATE')) { <button class="btn btn-outline-secondary ms-auto" (click)="confirm.showModal()">{{ i18n.t('remove') }}</button> }
       </header>
       <div class="vstack gap-4">
         <section class="card p-4">
@@ -41,6 +42,7 @@ import { Toast } from '../core/toast';
             }
           </dl>
         </section>
+        <app-study-groups-card [grades]="grades.hasValue() ? grades.value() : undefined" [kind]="student.kind" [id]="student.id" [atMyCenter]="true" />
         <section class="card">
           <h2 class="h5 p-4 pb-3 mb-0">{{ i18n.t('teachersHere') }}</h2>
           @if (student.teachers.length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noTeachers') }}</p> }
