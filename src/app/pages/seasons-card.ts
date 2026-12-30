@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Api, ApiErrors } from '../core/api';
 import { Auth } from '../core/auth';
@@ -173,6 +173,8 @@ export class SeasonsCard {
   private readonly api = inject(Api);
   private readonly errors = inject(ApiErrors);
   private readonly toast = inject(Toast);
+  /** A season that a link asks for, such as one in the list of groups. */
+  private readonly asked = inject(ActivatedRoute).snapshot.queryParamMap.get('season');
   readonly owner = input.required<SeasonOwner>();
   readonly grades = input<CatalogOption[]>();
   /** Off for a teacher whom this admin may not change. */
@@ -195,7 +197,7 @@ export class SeasonsCard {
     source: () => this.all(),
     computation: (all, previous) => {
       if (all.some((it) => it.id === previous?.value)) return previous!.value;
-      return (all.find((it) => isCurrent(it) && !it.center) ?? all.find(isCurrent) ?? all.at(0))?.id;
+      return (all.find((it) => it.id === this.asked) ?? all.find((it) => isCurrent(it) && !it.center) ?? all.find(isCurrent) ?? all.at(0))?.id;
     },
   });
   protected readonly chosen = computed(() => this.all().find((it) => it.id === this.seasonId()));

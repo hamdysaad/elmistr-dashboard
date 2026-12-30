@@ -247,6 +247,33 @@ export interface TeachingSession extends LessonReport {
   quizAverage: number | null;
 }
 
+/** A group in a list of many teachers. */
+export interface GroupOverview {
+  group: TeachingGroup;
+  season: Pick<Season, 'id' | 'startDate' | 'endDate' | 'status'>;
+  /** Whose season it is. Null when it belongs to the teacher. */
+  seasonCenter: { id: string; name: string } | null;
+  progress: Progress;
+}
+
+/** A season to filter by. It belongs to either the center or the teacher. */
+export interface SeasonOverview {
+  season: Pick<Season, 'id' | 'startDate' | 'endDate' | 'status'>;
+  center: { id: string; name: string } | null;
+  teacher: { id: string; fullName: string } | null;
+}
+
+/** A session in a list of many teachers. */
+export interface SessionOverview {
+  session: TeachingSession;
+  teacher: { id: string; fullName: string };
+}
+
+export interface SessionDetails {
+  session: TeachingSession;
+  students: SessionStudent[];
+}
+
 /** With the name and price of the day of the session. */
 export interface SessionStudent extends Pick<GroupStudent, 'kind' | 'id' | 'fullName' | 'paysFor' | 'pricePerSession'>, LessonNotes {
   /** Null until the teacher takes attendance. */
@@ -469,6 +496,21 @@ export interface UserFilter extends ListFilter {
   role: string;
   status: string;
   awaitingReview: boolean;
+}
+
+export interface GroupFilter extends ListFilter {
+  seasonId: string;
+  grade: string;
+  /** Of the season. */
+  status: string;
+}
+
+export interface SessionFilter extends Omit<ListFilter, 'sort'> {
+  seasonId: string;
+  status: string;
+  /** The first and last day. */
+  from: string;
+  to: string;
 }
 
 export interface CatalogFilter extends ListFilter {

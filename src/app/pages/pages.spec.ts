@@ -15,11 +15,13 @@ import { CenterPage } from './center';
 import { ChildPage } from './child';
 import { DeletedPage } from './deleted';
 import { ForgotPasswordPage } from './forgot-password';
+import { GroupsPage } from './groups';
 import { MySeasonsPage } from './my-seasons';
 import { MyStudentPage } from './my-student';
 import { MyTeacherPage } from './my-teacher';
 import { OtpSettingsPage } from './otp-settings';
 import { RolesPage } from './roles';
+import { SessionsPage } from './sessions';
 import { Shell } from './shell';
 import { UserPage } from './user';
 import { UsersPage } from './users';
@@ -56,6 +58,10 @@ describe('Management pages', () => {
             { path: 'centers', component: CentersPage },
             { path: 'centers/:id', component: CenterPage },
             { path: 'users/:id', component: UserPage },
+            { path: 'groups', component: GroupsPage },
+            { path: 'my-groups', component: GroupsPage, data: { atMyCenter: true } },
+            { path: 'sessions', component: SessionsPage },
+            { path: 'my-sessions', component: SessionsPage, data: { atMyCenter: true } },
             { path: 'my-seasons', component: MySeasonsPage },
             { path: 'my-teachers/:id', component: MyTeacherPage },
             { path: 'my-students/:kind/:id', component: MyStudentPage },
@@ -439,6 +445,126 @@ describe('Management pages', () => {
     await reply(`/api/me/center/teachers/${teacherId}`, { id: teacherId, fullName: 'Mariam Adel', profile, prices: [] });
     await reply(`/api/me/center/teachers/${teacherId}/sessions`, page);
     expect(await openDetails(`/api/me/center/teachers/${teacherId}/sessions/${id}`)).toBe('/my-students/CHILD/01a2c40f-0000-7000-8000-000000000009');
+  });
+
+  describe('lists of all groups and sessions', () => {
+    const center = { id: '01a2c40f-0000-7000-8000-000000000003', name: 'Nile Center' };
+    const who = { id: teacher.id, fullName: 'Mariam Adel' };
+    const seasonId = '01a2c40f-0000-7000-8000-000000000005';
+    const pageOf = (...items: unknown[]) => ({ items, page: 0, size: 10, totalItems: items.length, totalPages: 1 });
+    const signIn = (...permissions: Permission[]) => TestBed.inject(Auth).user.set({ id: '01a2c40f-0000-7000-8000-000000000001', roles: [permissions.includes('MY_CENTER_READ') ? 'CENTER' : 'ADMIN'], permissions } as unknown as User);
+    const words = () => text()!.replace(/\s+/g, ' ');
+    const links = () => [...harness.routeNativeElement!.querySelectorAll('tbody a')].map((it) => it.getAttribute('href'));
+    const press = async (selector: string) => {
+      harness.routeNativeElement!.querySelector<HTMLButtonElement>(selector)!.click();
+      await settle();
+      harness.detectChanges();
+    };
+
+    beforeEach(() => { HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; }; });
+
+    it('lists the groups with their teacher, season and slots, and leads to where they are changed', async () => {
+      const slot = (id: string, weekday: string) => ({ id, weekday, onlyOn: null, startTime: '17:00', minutes: 90 });
+      const group = {
+        id: '01a2c40f-0000-7000-8000-000000000008', seasonId, teacher: who, name: 'Prep 3 B', grade: 'PREP_3', place: 'CENTER', center, seats: 12, studentCount: 3, price: null,
+        slots: [slot('s1', 'SUNDAY'), slot('s2', 'TUESDAY'), slot('s3', 'THURSDAY')],
+      };
+      const season = { id: seasonId, startDate: '2026-01-01', endDate: '2026-06-30', status: 'OPEN' };
+      const own = { group, season, seasonCenter: null, progress: { sessionCount: 4, attendancePercent: 75 } };
+      const ofCenter = { ...own, group: { ...group, id: '01a2c40f-0000-7000-8000-000000000018', name: 'Center group' }, seasonCenter: center };
+      const saved = { ...ofCenter, group: { ...group, id: '01a2c40f-0000-7000-8000-000000000028', name: 'Old group' }, season: { ...season, status: 'SAVED' } };
+
+      signIn('USER_READ', 'SEASON_UPDATE', 'CENTER_READ', 'MEMBERSHIP_READ');
+      await harness.navigateByUrl('/groups?q=prep&grade=PREP_3&status=OPEN');
+      const { params } = server.expectOne((request) => request.url === '/api/groups').request;
+      expect(params.toString()).toBe('size=10&search=prep&grade=PREP_3&status=OPEN');
+      await harness.navigateByUrl('/groups');
+      await reply('/api/groups', pageOf(own, ofCenter, saved));
+      expect(words()).toMatch(/Prep 3 B.*Mariam Adel.*Nile Center.*1 Jan 2026 – 30 Jun 2026.*Open.*\+1 more.*3 of 12.*4.*75% came/i);
+      expect(links()).toEqual([
+        `/users/${who.id}`, `/users/${who.id}?season=${seasonId}`, `/users/${who.id}`, `/centers/${center.id}?season=${seasonId}`, `/users/${who.id}`,
+      ]);
+      await press('tbody button');
+      server.expectOne((request) => request.url === `/api/users/${who.id}/groups/${group.id}`);
+
+      signIn('MY_CENTER_READ', 'MY_CENTER_UPDATE', 'MY_STUDENTS_READ');
+      await harness.navigateByUrl('/my-groups');
+      await reply('/api/me/center/groups', pageOf(own, ofCenter));
+      // A group in the teacher's own season is only shown to the center.
+      expect(links()).toEqual([`/my-teachers/${who.id}`, `/my-teachers/${who.id}`, `/my-seasons?season=${seasonId}`]);
+      await press('tbody button');
+      server.expectOne((request) => request.url === `/api/me/center/groups/${group.id}`);
+    });
+
+    it('lists the sessions by day and status, and shows who came', async () => {
+      const session = {
+        id: '01a2c40f-0000-7000-8000-000000000011', seasonId, group: { id: '01a2c40f-0000-7000-8000-000000000008', name: 'Prep 3 B' }, grade: 'PREP_3', place: 'CENTER', center,
+        date: '2026-01-05', startTime: '17:00', minutes: 90, status: 'RUNNING', startedAt: '2026-01-05T15:02:00Z', endedAt: null, studentCount: 3, presentCount: 1, lateCount: 1, absentCount: 0,
+        quizTitle: null, quizAverage: null, topic: null, homework: null, homeworkDue: null, reportSentAt: null,
+      };
+      const row = { session, teacher: who };
+      const student = { kind: 'CHILD', id: '01a2c40f-0000-7000-8000-000000000009', fullName: 'Yara Hisham', paysFor: 'TERM', pricePerSession: 150, attendance: 'LATE', note: null, mark: null, behavior: null, parentNote: null };
+
+      signIn('USER_READ');
+      await harness.navigateByUrl('/sessions?status=RUNNING&from=2026-01-01&to=2026-01-31');
+      const { params } = server.expectOne((request) => request.url === '/api/sessions').request;
+      expect(params.toString()).toBe('size=10&status=RUNNING&from=2026-01-01&to=2026-01-31');
+      await harness.navigateByUrl('/sessions');
+      await reply('/api/sessions', pageOf(row));
+      expect(words()).toMatch(/Prep 3 B.*Mariam Adel.*5 Jan 2026.*5:00 pm.*2 of 3.*Running/i);
+      expect(harness.routeNativeElement!.querySelector('tbody button')).toBeNull();
+
+      signIn('MY_CENTER_READ', 'MY_STUDENTS_READ');
+      await harness.navigateByUrl('/my-sessions');
+      await reply('/api/me/center/sessions', pageOf(row));
+      await press('tbody button');
+      await reply(`/api/me/center/sessions/${session.id}`, { session, students: [student] });
+      expect(harness.routeNativeElement!.querySelector('app-session-dialog')!.textContent).toContain('Yara Hisham');
+
+      signIn('USER_READ', 'MEMBERSHIP_READ');
+      await harness.navigateByUrl('/sessions');
+      await reply('/api/sessions', pageOf(row));
+      await press('tbody button');
+      server.expectOne((request) => request.url === `/api/users/${who.id}/sessions/${session.id}`);
+    });
+
+    it('limits both lists to one season, which is searched for', async () => {
+      const season = { season: { id: seasonId, startDate: '2026-01-01', endDate: '2026-06-30', status: 'OPEN' }, center: null, teacher: who };
+      const button = () => harness.routeNativeElement!.querySelector<HTMLButtonElement>('app-season-filter button')!;
+      signIn('USER_READ');
+      for (const list of ['groups', 'sessions']) {
+        await harness.navigateByUrl(`/${list}`);
+        await reply(`/api/${list}`, pageOf());
+        expect(button().textContent).toContain('All seasons');
+        await press('app-season-filter button');
+        await reply('/api/groups/seasons', pageOf(season));
+        await press('app-season-filter .choices button');
+        expect(TestBed.inject(Router).url).toBe(`/${list}?season=${seasonId}`);
+        expect(server.expectOne((request) => request.url === `/api/${list}`).request.params.get('seasonId')).toBe(seasonId);
+        const named = server.expectOne((request) => request.url === '/api/groups/seasons');
+        expect(named.request.params.get('id')).toBe(seasonId);
+        named.flush(ok(pageOf(season)));
+        await settle();
+        harness.detectChanges();
+        expect(button().textContent!.replace(/\s+/g, ' ')).toContain('Season: Mariam Adel, 1 Jan 2026 – 30 Jun 2026');
+        await press('app-season-filter [aria-label="All seasons"]');
+        expect(TestBed.inject(Router).url).toBe(`/${list}`);
+        await harness.navigateByUrl('/shell');
+      }
+      signIn('MY_CENTER_READ');
+      await harness.navigateByUrl(`/my-groups?season=${seasonId}`);
+      server.expectOne((request) => request.url === '/api/me/center/groups/seasons');
+    });
+
+    it('has them in the menu of admins and centers', async () => {
+      const menu = () => [...harness.routeNativeElement!.querySelectorAll('nav a')].map((it) => it.getAttribute('href')).filter((it) => /groups|sessions/.test(it!));
+      signIn('USER_READ');
+      await harness.navigateByUrl('/shell');
+      expect(menu()).toEqual(['/groups', '/sessions']);
+      signIn('MY_CENTER_READ');
+      harness.detectChanges();
+      expect(menu()).toEqual(['/my-groups', '/my-sessions']);
+    });
   });
 
   describe('managing seasons', () => {

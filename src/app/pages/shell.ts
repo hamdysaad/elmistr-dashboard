@@ -37,6 +37,10 @@ const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permiss
             @if (auth.can('CENTER_READ')) {
               <a routerLink="/centers" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-building" aria-hidden="true"></i>{{ i18n.t('centers') }}</a>
             }
+            @if (auth.can('USER_READ')) {
+              <a routerLink="/groups" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-collection" aria-hidden="true"></i>{{ i18n.t('groups') }}</a>
+              <a routerLink="/sessions" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-clock-history" aria-hidden="true"></i>{{ i18n.t('sessions') }}</a>
+            }
             @if (auth.can('GRADE_READ')) {
               <a routerLink="/grades" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-mortarboard" aria-hidden="true"></i>{{ i18n.t('grades') }}</a>
             }
@@ -64,6 +68,8 @@ const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permiss
             @if (auth.can('MY_CENTER_READ')) {
               <a routerLink="/my-center" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-building" aria-hidden="true"></i>{{ i18n.t('myCenter') }}</a>
               <a routerLink="/my-seasons" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ i18n.t('mySeasons') }}</a>
+              <a routerLink="/my-groups" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-collection" aria-hidden="true"></i>{{ i18n.t('groups') }}</a>
+              <a routerLink="/my-sessions" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-clock-history" aria-hidden="true"></i>{{ i18n.t('sessions') }}</a>
               <a routerLink="/my-teachers" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-person-video3" aria-hidden="true"></i>{{ i18n.t('myTeachers') }}</a>
             }
             @if (auth.can('MY_STUDENTS_READ')) {

@@ -5,10 +5,11 @@ import { I18n } from './i18n';
 import {
   AttendanceHistory, Audit, AuditedKind, AuditLogEntry, BaseResponse, CatalogEntry, CatalogFilter, CatalogKind,
   CatalogOption, Center, CenterMedia, CenterOption, CenterStudent, CenterTeacher, Child, ChildDetails, ChildFilter,
-  CodeProvider, CodeSettings, CreateCatalogEntry, CreateUser, DeletedKind, DeletedRecord, GroupDetails, GroupStudent,
-  ListFilter, Memberships, OtpChannel, Page, Permission, PlacesAndPrices, Role, RoleName, SaveGroup, SaveSlot, Season,
-  SeasonDetails, SeasonOwner, SeasonSlot, SessionStudent, Student, StudyGroup, TeacherFile, TeacherOption, TeacherProfile,
-  TeachingGroup, TeachingSession, UpdateCatalogEntry, UpdateCenter, UpdateUser, User, UserFilter, UserStatus,
+  CodeProvider, CodeSettings, CreateCatalogEntry, CreateUser, DeletedKind, DeletedRecord, GroupDetails, GroupFilter,
+  GroupOverview, GroupStudent, ListFilter, Memberships, OtpChannel, Page, Permission, PlacesAndPrices, Role, RoleName,
+  SaveGroup, SaveSlot, Season, SeasonDetails, SeasonOverview, SeasonOwner, SeasonSlot, SessionDetails, SessionFilter, SessionOverview,
+  Student, StudyGroup, TeacherFile, TeacherOption, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry,
+  UpdateCenter, UpdateUser, User, UserFilter, UserStatus,
 } from './models';
 
 type Params = Record<string, string | number | boolean>;
@@ -126,8 +127,26 @@ export class Api {
     return this.get<Page<TeachingSession>>(`${teacherUrl(teacherId, atMyCenter)}/sessions`, { params: { page, size: 10 } });
   }
 
-  session(teacherId: string, id: string, atMyCenter: boolean): Observable<{ session: TeachingSession; students: SessionStudent[] }> {
-    return this.get<{ session: TeachingSession; students: SessionStudent[] }>(`${teacherUrl(teacherId, atMyCenter)}/sessions/${id}`);
+  session(teacherId: string, id: string, atMyCenter: boolean): Observable<SessionDetails> {
+    return this.get<SessionDetails>(`${teacherUrl(teacherId, atMyCenter)}/sessions/${id}`);
+  }
+
+  /** Those of all teachers. For a center account, only those that meet there. The same goes for the one below. */
+  allGroups(filter: GroupFilter, atMyCenter: boolean): Observable<Page<GroupOverview>> {
+    return this.get<Page<GroupOverview>>(`${atMyCenter ? centerUrl(null) : '/api'}/groups`, { params: listParams(filter) });
+  }
+
+  allSessions(filter: SessionFilter, atMyCenter: boolean): Observable<Page<SessionOverview>> {
+    return this.get<Page<SessionOverview>>(`${atMyCenter ? centerUrl(null) : '/api'}/sessions`, { params: listParams(filter) });
+  }
+
+  /** The seasons of those groups. */
+  seasonsToFilter(filter: { id?: string; search?: string }, atMyCenter: boolean): Observable<Page<SeasonOverview>> {
+    return this.get<Page<SeasonOverview>>(`${atMyCenter ? centerUrl(null) : '/api'}/groups/seasons`, { params: listParams(filter) });
+  }
+
+  sessionAtMyCenter(id: string): Observable<SessionDetails> {
+    return this.get<SessionDetails>(`${centerUrl(null)}/sessions/${id}`);
   }
 
   files(userId: string): Observable<TeacherFile[]> {
