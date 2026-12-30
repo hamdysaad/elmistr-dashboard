@@ -16,7 +16,7 @@ function swapped<T>(items: T[], index: number, by: -1 | 1): T[] {
   return copy;
 }
 
-/** Settings: how one-time codes are sent. The channels, and the providers that serve all of them. Both are tried in order. */
+/** Settings: how one-time codes are sent. The channels and the providers of each. Both are tried in order. */
 @Component({
   selector: 'app-otp-settings',
   imports: [FormsModule, LoadState, TextKeyPipe],
@@ -38,13 +38,16 @@ export class OtpSettingsPage {
   /** The provider in the open dialog. */
   protected readonly provider = signal<CodeProvider | null>(null);
   protected readonly values = signal<Record<string, string>>({});
-  protected readonly channel = signal<OtpChannel>('SMS');
   protected readonly to = signal('');
-  protected readonly byEmail = computed(() => this.channel() === 'EMAIL');
+  protected readonly byEmail = computed(() => this.provider()?.type === 'SMTP');
   protected readonly testResult = signal<{ sent: boolean; error: string | null } | null>(null);
   protected readonly error = signal('');
   protected readonly invalid = signal<Record<string, string>>({});
   protected readonly busy = signal(false);
+
+  protected canSend(providers: CodeProvider[]): boolean {
+    return providers.some((it) => it.active && it.ready);
+  }
 
   protected failedLast(provider: CodeProvider): boolean {
     return !!provider.lastFailedAt && (!provider.lastSentAt || provider.lastFailedAt > provider.lastSentAt);
@@ -86,14 +89,13 @@ export class OtpSettingsPage {
     return this.run(() => firstValueFrom(this.api.orderCodeChannels(swapped(channels, index, by))));
   }
 
-  protected moveProvider(index: number, by: -1 | 1): Promise<void> {
-    const ids = this.settings.value()!.providers.map((it) => it.id);
-    return this.run(() => firstValueFrom(this.api.orderCodeProviders(swapped(ids, index, by))));
+  protected moveProvider(channel: OtpChannel, providers: CodeProvider[], index: number, by: -1 | 1): Promise<void> {
+    const ids = providers.map((it) => it.id);
+    return this.run(() => firstValueFrom(this.api.orderCodeProviders(channel, swapped(ids, index, by))));
   }
 
   protected askToTest(provider: CodeProvider): void {
     this.provider.set(provider);
-    this.channel.set(provider.readyChannels[0]);
     this.to.set('');
     this.testResult.set(null);
     this.clearErrors();
@@ -103,16 +105,9 @@ export class OtpSettingsPage {
   protected test(): Promise<void> {
     this.testResult.set(null);
     return this.submit(async () => {
-      this.testResult.set(await firstValueFrom(this.api.testCodeProvider(this.provider()!.id, this.channel(), this.to())));
+      this.testResult.set(await firstValueFrom(this.api.testCodeProvider(this.provider()!.id, this.to())));
       this.settings.reload();
     });
-  }
-
-  protected chooseChannel(channel: OtpChannel): void {
-    this.channel.set(channel);
-    this.to.set('');
-    this.testResult.set(null);
-    this.clearErrors();
   }
 
   private clearErrors(): void {

@@ -287,12 +287,12 @@ export class Api {
     return this.put<CodeProvider>(`/api/code-providers/${id}/status`, { active });
   }
 
-  testCodeProvider(id: string, channel: OtpChannel, to: string): Observable<{ sent: boolean; error: string | null }> {
-    return this.post<{ sent: boolean; error: string | null }>(`/api/code-providers/${id}/test`, { channel, to });
+  testCodeProvider(id: string, to: string): Observable<{ sent: boolean; error: string | null }> {
+    return this.post<{ sent: boolean; error: string | null }>(`/api/code-providers/${id}/test`, { to });
   }
 
-  orderCodeProviders(providers: string[]): Observable<CodeSettings> {
-    return this.put<CodeSettings>('/api/code-providers/order', { providers });
+  orderCodeProviders(channel: OtpChannel, providers: string[]): Observable<CodeSettings> {
+    return this.put<CodeSettings>(`/api/code-providers/channels/${channel}/providers`, { providers });
   }
 
   setCodeChannelActive(channel: OtpChannel, active: boolean): Observable<CodeSettings> {

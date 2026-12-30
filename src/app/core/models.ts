@@ -367,11 +367,9 @@ export type OtpProvider = (typeof OTP_PROVIDERS)[number];
 export interface CodeProvider {
   id: string;
   type: OtpProvider;
-  /** Those it can send by. */
-  channels: OtpChannel[];
-  /** Those it has all the details for. While there are none it cannot be turned on. */
-  readyChannels: OtpChannel[];
   active: boolean;
+  /** False while its details are missing. It cannot be turned on then. */
+  ready: boolean;
   fields: { name: string; secret: boolean; required: boolean }[];
   /** Without the secrets. */
   settings: Record<string, string>;
@@ -384,7 +382,5 @@ export interface CodeProvider {
 export interface CodeSettings {
   /** For development: every code is the same and nothing is sent. */
   fixedCode: boolean;
-  /** `providers` are those in use for the channel. */
-  channels: { channel: OtpChannel; active: boolean; usesServerSettings: boolean; providers: OtpProvider[] }[];
-  providers: CodeProvider[];
+  channels: { channel: OtpChannel; active: boolean; usesServerSettings: boolean; providers: CodeProvider[] }[];
 }

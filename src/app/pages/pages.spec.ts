@@ -455,7 +455,7 @@ describe('Management pages', () => {
   });
 
   const otpProvider = (id: string, type: string) => ({
-    id: `01a2c40f-0000-7000-8000-00000000002${id}`, type, channels: ['SMS'], readyChannels: ['SMS'], active: true,
+    id: `01a2c40f-0000-7000-8000-00000000002${id}`, type, active: true, ready: true,
     fields: [{ name: 'accountSid', secret: false, required: true }, { name: 'authToken', secret: true, required: true }],
     settings: { accountSid: 'AC1' }, lastSentAt: null, lastFailedAt: null, lastError: null,
   });
@@ -463,9 +463,8 @@ describe('Management pages', () => {
     fixedCode: false,
     channels: [
       { channel: 'WHATSAPP', active: true, usesServerSettings: false, providers: [] },
-      { channel: 'SMS', active: true, usesServerSettings: false, providers: ['TWILIO', 'SMS_MISR'] },
+      { channel: 'SMS', active: true, usesServerSettings: false, providers: [otpProvider('0', 'TWILIO'), otpProvider('1', 'SMS_MISR')] },
     ],
-    providers: [otpProvider('0', 'TWILIO'), otpProvider('1', 'SMS_MISR')],
   };
 
   async function openOtp(...permissions: Permission[]): Promise<void> {
@@ -532,10 +531,9 @@ describe('Management pages', () => {
 
   it('changes the order of the providers', async () => {
     await openOtp('CODE_PROVIDER_READ', 'CODE_PROVIDER_UPDATE');
-    expect(text()).toContain('Twilio, then SMS Misr');
     expect(text()).not.toContain('Add provider');
     harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[aria-label="Move up: SMS Misr"]')!.click();
-    expect(server.expectOne('/api/code-providers/order').request.body).toEqual({
+    expect(server.expectOne('/api/code-providers/channels/SMS/providers').request.body).toEqual({
       providers: ['01a2c40f-0000-7000-8000-000000000021', '01a2c40f-0000-7000-8000-000000000020'],
     });
   });
