@@ -21,6 +21,8 @@ export const routes: Routes = [
       { path: 'subjects', canActivate: [requires('SUBJECT_READ')], data: { kind: 'subjects' }, loadComponent: () => import('./pages/catalog').then((m) => m.CatalogPage) },
       { path: 'roles', canActivate: [requires('ROLE_READ')], canDeactivate: [(page: RolesPage) => page.mayLeave()], loadComponent: () => import('./pages/roles').then((m) => m.RolesPage) },
       { path: 'deleted', canActivate: [requires('RECORD_RESTORE')], loadComponent: () => import('./pages/deleted').then((m) => m.DeletedPage) },
+      { path: 'settings', pathMatch: 'full', redirectTo: 'settings/otp' },
+      { path: 'settings/otp', canActivate: [requires('CODE_PROVIDER_READ')], loadComponent: () => import('./pages/otp-settings').then((m) => m.OtpSettingsPage) },
       { path: 'my-center', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-center').then((m) => m.MyCenterPage) },
       { path: 'my-teachers', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-teachers').then((m) => m.MyTeachersPage) },
       { path: 'my-teachers/:id', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-teacher').then((m) => m.MyTeacherPage) },

@@ -1,10 +1,16 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { Auth } from '../core/auth';
 import { Avatar } from '../core/avatar';
-import { I18n } from '../core/i18n';
+import { I18n, TextKey } from '../core/i18n';
+import { Permission } from '../core/models';
+
+/** What the Settings menu contains. Each also needs a route. */
+const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permission }[] = [
+  { name: 'otp', link: '/settings/otp', icon: 'bi-key', permission: 'CODE_PROVIDER_READ' },
+];
 
 @Component({
   selector: 'app-shell',
@@ -42,6 +48,18 @@ import { I18n } from '../core/i18n';
             }
             @if (auth.can('RECORD_RESTORE')) {
               <a routerLink="/deleted" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-trash3" aria-hidden="true"></i>{{ i18n.t('deletedRecords') }}</a>
+            }
+            @if (settings().length) {
+              <!-- Opening it must not close the menu of a small screen, as a link does. -->
+              <button [attr.aria-expanded]="settingsOpen()" aria-controls="settings-menu" (click)="$event.stopPropagation(); settingsOpen.set(!settingsOpen())">
+                <i class="bi bi-gear" aria-hidden="true"></i>{{ i18n.t('settings') }}
+                <i class="bi ms-auto" [class.bi-chevron-down]="!settingsOpen()" [class.bi-chevron-up]="settingsOpen()" aria-hidden="true"></i>
+              </button>
+              <div id="settings-menu" class="submenu" [hidden]="!settingsOpen()">
+                @for (item of settings(); track item.link) {
+                  <a [routerLink]="item.link" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi" [class]="item.icon" aria-hidden="true"></i>{{ i18n.t(item.name) }}</a>
+                }
+              </div>
             }
             @if (auth.can('MY_CENTER_READ')) {
               <a routerLink="/my-center" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-building" aria-hidden="true"></i>{{ i18n.t('myCenter') }}</a>
@@ -83,4 +101,8 @@ export class Shell {
   protected readonly i18n = inject(I18n);
   /** Only matters on small screens, where the menu is collapsed. */
   protected readonly menuOpen = signal(false);
+
+  protected readonly settings = computed(() => SETTINGS.filter((item) => this.auth.can(item.permission)));
+  /** Open at first on a settings page, so the current page is in sight. */
+  protected readonly settingsOpen = linkedSignal(() => this.url().startsWith('/settings'));
 }

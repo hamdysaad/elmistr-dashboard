@@ -28,6 +28,7 @@ export const PERMISSION_GROUPS = [
   { name: 'grades', permissions: ['GRADE_READ', 'GRADE_CREATE', 'GRADE_UPDATE', 'GRADE_DELETE'] },
   { name: 'subjects', permissions: ['SUBJECT_READ', 'SUBJECT_CREATE', 'SUBJECT_UPDATE', 'SUBJECT_DELETE'] },
   { name: 'rolesAndPermissions', permissions: ['ROLE_READ', 'ROLE_UPDATE', 'AUDIT_READ', 'RECORD_RESTORE'] },
+  { name: 'otp', permissions: ['CODE_PROVIDER_READ', 'CODE_PROVIDER_UPDATE'] },
   {
     name: 'ownData',
     permissions: [
@@ -39,8 +40,9 @@ export const PERMISSION_GROUPS = [
 ] as const;
 export type Permission = (typeof PERMISSION_GROUPS)[number]['permissions'][number];
 
-/** Those about a person's own data do nothing for other roles. */
+/** Those about a person's own data do nothing for other roles, and only admins can be given those about codes. */
 export function appliesTo(permission: Permission, role: RoleName): boolean {
+  if (permission.startsWith('CODE_PROVIDER')) return role === 'SUPER_ADMIN' || role === 'ADMIN';
   if (!permission.startsWith('MY_')) return true;
   if (permission === 'MY_STUDENTS_READ') return role === 'TEACHER' || role === 'CENTER';
   if (permission === 'MY_STUDENTS_UPDATE' || permission.startsWith('MY_CENTER')) return role === 'CENTER';
@@ -352,3 +354,37 @@ export interface CatalogFilter extends ListFilter {
 
 /** Admins and super admins can only be managed by a super admin. */
 export const isPrivileged = (roles: readonly RoleName[]) => roles.includes('ADMIN') || roles.includes('SUPER_ADMIN');
+
+/** How a one-time code reaches someone. */
+export const OTP_CHANNELS = ['WHATSAPP', 'SMS', 'EMAIL'] as const;
+export type OtpChannel = (typeof OTP_CHANNELS)[number];
+
+/** The companies that can send a code. */
+export const OTP_PROVIDERS = ['WHATSAPP_CLOUD', 'SMS_MISR', 'TWILIO', 'SMTP'] as const;
+export type OtpProvider = (typeof OTP_PROVIDERS)[number];
+
+/** The server lists every provider it knows, so none is added or deleted here. */
+export interface CodeProvider {
+  id: string;
+  type: OtpProvider;
+  /** Those it can send by. */
+  channels: OtpChannel[];
+  /** Those it has all the details for. While there are none it cannot be turned on. */
+  readyChannels: OtpChannel[];
+  active: boolean;
+  fields: { name: string; secret: boolean; required: boolean }[];
+  /** Without the secrets. */
+  settings: Record<string, string>;
+  lastSentAt: string | null;
+  lastFailedAt: string | null;
+  lastError: string | null;
+}
+
+/** Channels and providers are in the order in which they are tried. */
+export interface CodeSettings {
+  /** For development: every code is the same and nothing is sent. */
+  fixedCode: boolean;
+  /** `providers` are those in use for the channel. */
+  channels: { channel: OtpChannel; active: boolean; usesServerSettings: boolean; providers: OtpProvider[] }[];
+  providers: CodeProvider[];
+}

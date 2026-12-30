@@ -1,15 +1,20 @@
-import { Component, ElementRef, afterRenderEffect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterRenderEffect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Api, ApiErrors } from '../core/api';
 import { I18n } from '../core/i18n';
+import { OtpChannel } from '../core/models';
+import { TextKeyPipe } from '../core/text-key.pipe';
 import { Toast } from '../core/toast';
 
-/** Three steps on one page: which account, the code from WhatsApp, the new password. */
+/** The server sends one code a minute, and does not say when it skipped one. */
+const RESEND_DELAY = 60_000;
+
+/** Three steps on one page: which account, the code, the new password. */
 @Component({
   selector: 'app-forgot-password',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, TextKeyPipe],
   template: `
     <div class="login">
       <div class="login-brand"><img src="logo.png" alt="" width="360" height="215" /></div>
@@ -31,6 +36,16 @@ import { Toast } from '../core/toast';
                 <label class="form-label" for="code">{{ i18n.t('resetCode') }}</label>
                 <input #first id="code" name="code" class="form-control form-control-lg reset-code" [(ngModel)]="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" dir="ltr" required />
               </div>
+              @if (channels().length) {
+                <div>
+                  <p class="text-secondary small mb-2">{{ i18n.t('resendHint') }}</p>
+                  <div class="d-flex flex-wrap gap-2">
+                    @for (channel of channels(); track channel) {
+                      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy() || waiting()" (click)="resend(channel)">{{ i18n.t('channel.' + channel | textKey) }}</button>
+                    }
+                  </div>
+                </div>
+              }
             }
             @case ('password') {
               <div>
@@ -74,10 +89,16 @@ export class ForgotPasswordPage {
   protected readonly error = signal('');
   protected readonly passwordError = signal('');
   protected readonly busy = signal(false);
+  /** The ways to send the code again. */
+  protected readonly channels = signal<OtpChannel[]>([]);
+  /** Too soon for another code. */
+  protected readonly waiting = signal(false);
+  private timer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     // Each step replaces the field, so focus has to follow it.
     afterRenderEffect(() => this.first()?.nativeElement.focus());
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
 
   protected restart(): void {
@@ -88,14 +109,25 @@ export class ForgotPasswordPage {
     this.step.set('account');
   }
 
-  protected async submit(): Promise<void> {
+  protected submit(): Promise<void> {
     const value = { account: this.identifier, code: this.code, password: this.password }[this.step()]();
-    if (this.busy() || !value.trim()) return;
+    return value.trim() ? this.run(() => this.send()) : Promise.resolve();
+  }
+
+  protected resend(channel: OtpChannel): Promise<void> {
+    return this.run(async () => {
+      await this.requestCode(channel);
+      this.code.set('');
+    });
+  }
+
+  private async run(action: () => Promise<void>): Promise<void> {
+    if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     this.passwordError.set('');
     try {
-      await this.send();
+      await action();
     } catch (error) {
       const { message, fields } = this.errors.read(error);
       if (fields['newPassword']) this.passwordError.set(fields['newPassword']);
@@ -105,11 +137,20 @@ export class ForgotPasswordPage {
     }
   }
 
+  private async requestCode(channel?: OtpChannel): Promise<void> {
+    this.notice.set(await firstValueFrom(this.api.forgotPassword(this.identifier().trim(), channel)));
+    this.waiting.set(true);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.waiting.set(false), RESEND_DELAY);
+  }
+
   private async send(): Promise<void> {
     switch (this.step()) {
       case 'account':
-        this.notice.set(await firstValueFrom(this.api.forgotPassword(this.identifier().trim())));
+        await this.requestCode();
         this.step.set('code');
+        // Without them the code still works, so a failure is not shown.
+        this.channels.set(await firstValueFrom(this.api.resetChannels()).catch(() => []));
         break;
       case 'code':
         this.resetToken = (await firstValueFrom(this.api.verifyResetCode(this.identifier().trim(), this.code()))).resetToken;

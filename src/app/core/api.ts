@@ -4,8 +4,8 @@ import { Observable, map } from 'rxjs';
 import { I18n } from './i18n';
 import {
   Audit, AuditedKind, AuditLogEntry, BaseResponse, CatalogEntry, CatalogFilter, CatalogKind, CatalogOption, Center, CenterMedia,
-  CenterOption, CenterStudent, CenterTeacher, Child, ChildDetails, ChildFilter, CreateCatalogEntry, CreateUser, DeletedKind, DeletedRecord,
-  GroupStudent, ListFilter, Memberships, Page, Permission, PlacesAndPrices, Role, RoleName, Student, StudyGroup, TeacherFile,
+  CenterOption, CenterStudent, CenterTeacher, Child, ChildDetails, ChildFilter, CodeProvider, CodeSettings, CreateCatalogEntry, CreateUser, DeletedKind, DeletedRecord,
+  GroupStudent, ListFilter, Memberships, OtpChannel, Page, Permission, PlacesAndPrices, Role, RoleName, Student, StudyGroup, TeacherFile,
   TeacherOption, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry, UpdateCenter, UpdateUser, User,
   UserFilter, UserStatus,
 } from './models';
@@ -274,6 +274,35 @@ export class Api {
     return this.put<Role>(`/api/roles/${role}/permissions`, { permissions });
   }
 
+  codeSettings(): Observable<CodeSettings> {
+    return this.get<CodeSettings>('/api/code-providers');
+  }
+
+  /** An empty secret keeps the saved one. */
+  updateCodeProvider(id: string, settings: Record<string, string>): Observable<CodeProvider> {
+    return this.patch<CodeProvider>(`/api/code-providers/${id}`, { settings });
+  }
+
+  setCodeProviderActive(id: string, active: boolean): Observable<CodeProvider> {
+    return this.put<CodeProvider>(`/api/code-providers/${id}/status`, { active });
+  }
+
+  testCodeProvider(id: string, channel: OtpChannel, to: string): Observable<{ sent: boolean; error: string | null }> {
+    return this.post<{ sent: boolean; error: string | null }>(`/api/code-providers/${id}/test`, { channel, to });
+  }
+
+  orderCodeProviders(providers: string[]): Observable<CodeSettings> {
+    return this.put<CodeSettings>('/api/code-providers/order', { providers });
+  }
+
+  setCodeChannelActive(channel: OtpChannel, active: boolean): Observable<CodeSettings> {
+    return this.put<CodeSettings>(`/api/code-providers/channels/${channel}/status`, { active });
+  }
+
+  orderCodeChannels(channels: OtpChannel[]): Observable<CodeSettings> {
+    return this.put<CodeSettings>('/api/code-providers/channels', { channels });
+  }
+
   updateMe(changes: UpdateUser): Observable<User> {
     return this.patch<User>('/api/me', changes);
   }
@@ -283,8 +312,14 @@ export class Api {
   }
 
   /** The text to show when the code is on its way. */
-  forgotPassword(identifier: string): Observable<string> {
-    return this.http.post<BaseResponse<null>>('/api/auth/forgot-password', { identifier }).pipe(map(({ message }) => message ?? ''));
+  /** The ways in which a code to reset a password can be sent, the first one first. */
+  resetChannels(): Observable<OtpChannel[]> {
+    return this.get<OtpChannel[]>('/api/auth/codes/channels?purpose=RESET_PASSWORD');
+  }
+
+  /** Without a channel the server uses the first one. */
+  forgotPassword(identifier: string, channel?: OtpChannel): Observable<string> {
+    return this.http.post<BaseResponse<null>>('/api/auth/forgot-password', { identifier, channel }).pipe(map(({ message }) => message ?? ''));
   }
 
   verifyResetCode(identifier: string, code: string): Observable<{ resetToken: string }> {

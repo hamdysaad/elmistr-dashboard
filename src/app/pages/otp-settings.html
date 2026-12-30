@@ -1,0 +1,159 @@
+<h1 class="h3 mb-1">{{ i18n.t('otp') }}</h1>
+<p class="text-secondary mb-4">{{ i18n.t('otpHint') }}</p>
+
+@if (settings.value(); as shown) {
+  @if (shown.fixedCode) { <div class="alert alert-warning" role="status">{{ i18n.t('fixedCodeOn') }}</div> }
+  @if (!mayChange()) { <p class="text-secondary">{{ i18n.t('otpReadOnly') }}</p> }
+  <section class="card mb-4" aria-labelledby="channels-title">
+    <div class="p-3 border-bottom">
+      <h2 class="h5 mb-0" id="channels-title">{{ i18n.t('channels') }}</h2>
+      <div class="text-secondary small">{{ i18n.t('channelsHint') }}</div>
+    </div>
+    <ol class="list-group list-group-flush mb-0">
+      @for (item of shown.channels; track item.channel; let index = $index, first = $first, last = $last) {
+        <li class="list-group-item d-flex flex-wrap align-items-center gap-3 p-3">
+          <i class="bi fs-4 text-primary" [class.bi-whatsapp]="item.channel === 'WHATSAPP'" [class.bi-chat-dots]="item.channel === 'SMS'" [class.bi-envelope]="item.channel === 'EMAIL'" aria-hidden="true"></i>
+          <div class="flex-grow-1">
+            <div class="fw-medium">{{ index + 1 }}. {{ i18n.t('channel.' + item.channel | textKey) }}</div>
+            <div class="small" [class]="item.active && !item.usesServerSettings && !item.providers.length ? 'text-danger' : 'text-secondary'">
+              @if (!item.active) { {{ i18n.t('channelOffHint') }} }
+              @else if (item.usesServerSettings) { {{ i18n.t('usesServerSettings') }} }
+              @else if (item.providers.length) { {{ i18n.t('sentWith') }} @for (type of item.providers; track type) {<bdi>{{ i18n.t('provider.' + type | textKey) }}</bdi>@if (!$last) {{{ i18n.t('thenNext') }}&ngsp;}} }
+              @else { {{ i18n.t('noProviders') }} }
+            </div>
+            @if (item.channel === 'EMAIL') { <div class="text-secondary small">{{ i18n.t('emailChannelHint') }}</div> }
+          </div>
+          <div class="form-check form-switch mb-0">
+            <input type="checkbox" class="form-check-input" [id]="'use-' + item.channel" [checked]="item.active" [disabled]="busy() || !mayChange()" (change)="setChannelActive(item.channel, $event)" [attr.aria-label]="i18n.t('channelOn') + ': ' + (i18n.t('channel.' + item.channel | textKey))" />
+          </div>
+          @if (mayChange()) {
+            <div class="btn-group">
+              <button class="btn btn-sm btn-outline-secondary" [disabled]="first || busy()" (click)="move(index, -1)" [attr.aria-label]="i18n.t('moveUp') + ': ' + (i18n.t('channel.' + item.channel | textKey))" [title]="i18n.t('moveUp')"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+              <button class="btn btn-sm btn-outline-secondary" [disabled]="last || busy()" (click)="move(index, 1)" [attr.aria-label]="i18n.t('moveDown') + ': ' + (i18n.t('channel.' + item.channel | textKey))" [title]="i18n.t('moveDown')"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+            </div>
+          }
+        </li>
+      }
+    </ol>
+  </section>
+
+  <section class="card" aria-labelledby="providers-title">
+    <div class="p-3 border-bottom">
+      <h2 class="h5 mb-0" id="providers-title">{{ i18n.t('providers') }}</h2>
+      <div class="text-secondary small">{{ i18n.t('providersHint') }}</div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-stack stack-pairs align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col">{{ i18n.t('provider') }}</th>
+            <th scope="col">{{ i18n.t('channels') }}</th>
+            <th scope="col">{{ i18n.t('providerOn') }}</th>
+            <th scope="col">{{ i18n.t('lastCode') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (provider of shown.providers; track provider.id; let index = $index, first = $first, last = $last) {
+            <tr>
+              <td class="fw-medium" [attr.data-label]="i18n.t('provider')">{{ index + 1 }}. {{ i18n.t('provider.' + provider.type | textKey) }}</td>
+              <td [attr.data-label]="i18n.t('channels')">
+                @for (channel of provider.channels; track channel) {
+                  <div [class.text-secondary]="!provider.readyChannels.includes(channel)">
+                    {{ i18n.t('channel.' + channel | textKey) }}
+                    @if (provider.readyChannels.length && !provider.readyChannels.includes(channel)) { <span class="small">({{ i18n.t('channelNotSetUp') }})</span> }
+                  </div>
+                }
+              </td>
+              <td [attr.data-label]="i18n.t('providerOn')">
+                <div class="form-switch">
+                  <input type="checkbox" class="form-check-input" [checked]="provider.active" [disabled]="busy() || !mayChange() || (!provider.readyChannels.length && !provider.active)" (change)="setActive(provider, $event)" [attr.aria-label]="i18n.t('providerOn') + ': ' + (i18n.t('provider.' + provider.type | textKey))" />
+                </div>
+              </td>
+              <td [attr.data-label]="i18n.t('lastCode')">
+                @if (!provider.readyChannels.length) { <span [class]="provider.active ? 'text-danger' : 'text-secondary'">{{ i18n.t('detailsMissing') }}</span> }
+                @else if (failedLast(provider)) {
+                  <span class="text-danger">{{ i18n.t('sendFailed') }} {{ i18n.dateTime(provider.lastFailedAt) }}</span>
+                  <bdi class="d-block small text-secondary text-break" dir="ltr">{{ provider.lastError }}</bdi>
+                }
+                @else if (provider.lastSentAt) { {{ i18n.t('sentOn') }} {{ i18n.dateTime(provider.lastSentAt) }} }
+                @else { <span class="text-secondary">{{ i18n.t('neverSent') }}</span> }
+              </td>
+              <td class="text-nowrap text-end">
+                @if (mayChange()) {
+                  <div class="btn-group">
+              <button class="btn btn-sm btn-outline-secondary" [disabled]="first || busy()" (click)="moveProvider(index, -1)" [attr.aria-label]="i18n.t('moveUp') + ': ' + (i18n.t('provider.' + provider.type | textKey))" [title]="i18n.t('moveUp')"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+              <button class="btn btn-sm btn-outline-secondary" [disabled]="last || busy()" (click)="moveProvider(index, 1)" [attr.aria-label]="i18n.t('moveDown') + ': ' + (i18n.t('provider.' + provider.type | textKey))" [title]="i18n.t('moveDown')"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+            </div>
+                  <button class="btn btn-sm btn-outline-secondary ms-2" [disabled]="!provider.readyChannels.length" (click)="askToTest(provider)" [attr.aria-label]="i18n.t('testProvider') + ': ' + (i18n.t('provider.' + provider.type | textKey))">{{ i18n.t('testProvider') }}</button>
+                  <button class="btn btn-sm btn-outline-secondary ms-2" (click)="edit(provider)" [attr.aria-label]="i18n.t('edit') + ': ' + (i18n.t('provider.' + provider.type | textKey))">{{ i18n.t('edit') }}</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+} @else {
+  <div class="card"><app-load-state [error]="settings.error()" (retry)="settings.reload()" /></div>
+}
+
+<dialog #box aria-labelledby="provider-title">
+  <form (ngSubmit)="save()" novalidate autocomplete="off">
+    <div class="vstack gap-3 p-4">
+      <div>
+        <h2 id="provider-title" class="h5 mb-1">{{ i18n.t('editProvider') }}@if (provider(); as open) {: {{ i18n.t('provider.' + open.type | textKey) }}}</h2>
+        @if (provider(); as open) { <div class="form-text mt-0">{{ i18n.t('providerHint.' + open.type | textKey) }}</div> }
+      </div>
+      @for (field of provider()?.fields; track field.name) {
+        <div>
+          <label class="form-label" [for]="'provider-' + field.name">{{ i18n.t('providerField.' + field.name | textKey) }}@if (!field.required) { <span class="text-secondary fw-normal"> ({{ i18n.t('optional') }})</span> }</label>
+          <input [id]="'provider-' + field.name" [name]="field.name" class="form-control" [type]="field.secret ? 'password' : 'text'" [class.is-invalid]="invalid()['settings.' + field.name]" [ngModel]="values()[field.name] ?? ''" (ngModelChange)="setValue(field.name, $event)" dir="ltr" [attr.autocomplete]="field.secret ? 'new-password' : 'off'" spellcheck="false" />
+          @if (invalid()['settings.' + field.name]; as text) { <div class="invalid-feedback">{{ text }}</div> }
+          @else if (field.secret && provider()?.readyChannels?.length) { <div class="form-text">{{ i18n.t('secretKept') }}</div> }
+        </div>
+      }
+      @if (error()) { <div class="alert alert-danger mb-0" role="alert">{{ error() }}</div> }
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-outline-secondary" (click)="box.close()">{{ i18n.t('cancel') }}</button>
+      <button class="btn btn-primary" [disabled]="busy()">{{ i18n.t('save') }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #testBox aria-labelledby="test-title">
+  <form (ngSubmit)="test()" novalidate>
+    <div class="vstack gap-3 p-4">
+      <h2 id="test-title" class="h5 mb-0">{{ i18n.t('testProvider') }}@if (provider(); as open) {: {{ i18n.t('provider.' + open.type | textKey) }}}</h2>
+      <p class="text-secondary mb-0">{{ i18n.t('testHint') }}</p>
+      @if (provider()?.readyChannels; as ready) {
+        @if (ready.length > 1) {
+          <div>
+            <label class="form-label" for="test-channel">{{ i18n.t('channel') }}</label>
+            <select id="test-channel" name="channel" class="form-select" [ngModel]="channel()" (ngModelChange)="chooseChannel($event)">
+              @for (option of ready; track option) { <option [value]="option">{{ i18n.t('channel.' + option | textKey) }}</option> }
+            </select>
+          </div>
+        }
+      }
+      <div>
+        <label class="form-label" for="test-to">{{ i18n.t(byEmail() ? 'email' : 'phone') }}</label>
+        <input id="test-to" name="to" class="form-control" [class.is-invalid]="invalid()['to']" [(ngModel)]="to" [attr.inputmode]="byEmail() ? 'email' : 'tel'" dir="ltr" autocomplete="off" />
+        @if (invalid()['to']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+      </div>
+      @if (testResult(); as result) {
+        @if (result.sent) { <div class="alert alert-success mb-0" role="status">{{ i18n.t('testSent') }}</div> }
+        @else { <div class="alert alert-danger mb-0" role="alert">{{ i18n.t('testFailed') }}<bdi class="d-block small text-break" dir="ltr">{{ result.error }}</bdi></div> }
+      }
+      @if (error()) { <div class="alert alert-danger mb-0" role="alert">{{ error() }}</div> }
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-outline-secondary" (click)="testBox.close()">{{ i18n.t('close') }}</button>
+      <button class="btn btn-primary" [disabled]="busy() || !to()">
+        @if (busy()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }{{ i18n.t('sendTest') }}
+      </button>
+    </div>
+  </form>
+</dialog>

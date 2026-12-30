@@ -175,9 +175,11 @@ aside { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction:
 .brand { display: flex; align-items: center; gap: 0.75rem; padding-inline: 0.35rem; color: #fff; font-weight: 600; font-size: 1.05rem; }
 .brand img { box-sizing: content-box; padding: 0.35rem; border-radius: 0.6rem; background: #fff; }
 .menu { flex: 1; display: flex; flex-direction: column; gap: 1.5rem; }
-.menu nav, .who { display: grid; gap: 0.2rem; }
-.menu a, .who button { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.6rem 0.8rem; border: 0; border-radius: var(--bs-border-radius); background: none; color: inherit; text-decoration: none; text-align: start; }
-.menu a:hover, .who button:hover { background: rgb(255 255 255 / 8%); color: #fff; }
+.menu nav, .submenu, .who { display: grid; gap: 0.2rem; }
+.submenu { padding-inline-start: 1.1rem; }
+.submenu[hidden] { display: none; }
+.menu a, .menu nav button, .who button { display: flex; align-items: center; gap: 0.75rem; width: 100%; padding: 0.6rem 0.8rem; border: 0; border-radius: var(--bs-border-radius); background: none; color: inherit; text-decoration: none; text-align: start; }
+.menu a:hover, .menu nav button:hover, .who button:hover { background: rgb(255 255 255 / 8%); color: #fff; }
 .menu a.active { background: var(--blue); color: #fff; font-weight: 500; }
 .menu i { font-size: 1.1rem; line-height: 1; }
 .who { margin-top: auto; padding-top: 1rem; border-top: 1px solid rgb(255 255 255 / 12%); }
@@ -211,7 +213,7 @@ aside :focus-visible, .status-tabs :focus-visible { outline: 2px solid var(--ora
   .table-stack > tbody > tr:last-child { border-bottom: 0; }
   .table-stack > tbody > tr > td { display: block; padding: 0; border: 0; text-align: start !important; }
   .table-stack > tbody > tr > td > .btn:first-child { margin-inline-start: 0 !important; }
-  .table-stack.stack-pairs > tbody > tr { grid-template-columns: 1fr 1fr; }
+  .table-stack.stack-pairs > tbody > tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .table-stack.stack-pairs > tbody > tr > td:not([data-label]) { grid-column: 1 / -1; }
   .table-stack .audit-changes { min-width: 0; }
   .table-stack td[data-label]::before { content: attr(data-label); display: block; color: var(--bs-secondary-color); font-size: 0.875rem; }

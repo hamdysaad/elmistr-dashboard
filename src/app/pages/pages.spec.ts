@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -12,9 +13,12 @@ import { CatalogPage } from './catalog';
 import { CentersPage } from './centers';
 import { ChildPage } from './child';
 import { DeletedPage } from './deleted';
+import { ForgotPasswordPage } from './forgot-password';
 import { MyStudentPage } from './my-student';
 import { MyTeacherPage } from './my-teacher';
+import { OtpSettingsPage } from './otp-settings';
 import { RolesPage } from './roles';
+import { Shell } from './shell';
 import { UserPage } from './user';
 import { UsersPage } from './users';
 
@@ -48,6 +52,9 @@ describe('Management pages', () => {
             { path: 'my-students/:kind/:id', component: MyStudentPage },
             { path: 'children/:id', component: ChildPage },
             { path: 'deleted', component: DeletedPage },
+            { path: 'settings/otp', component: OtpSettingsPage },
+            { path: 'forgot', component: ForgotPasswordPage },
+            { path: 'shell', component: Shell, children: [] },
             { path: 'roles', component: RolesPage, canDeactivate: [(page: RolesPage) => page.mayLeave()] },
           ],
           withComponentInputBinding(),
@@ -445,6 +452,120 @@ describe('Management pages', () => {
     harness.routeNativeElement!.querySelector<HTMLInputElement>('.matrix input')!.click();
     auth.user.set(null);
     expect(await router.navigateByUrl('/users')).toBe(true);
+  });
+
+  const otpProvider = (id: string, type: string) => ({
+    id: `01a2c40f-0000-7000-8000-00000000002${id}`, type, channels: ['SMS'], readyChannels: ['SMS'], active: true,
+    fields: [{ name: 'accountSid', secret: false, required: true }, { name: 'authToken', secret: true, required: true }],
+    settings: { accountSid: 'AC1' }, lastSentAt: null, lastFailedAt: null, lastError: null,
+  });
+  const codeSettings = {
+    fixedCode: false,
+    channels: [
+      { channel: 'WHATSAPP', active: true, usesServerSettings: false, providers: [] },
+      { channel: 'SMS', active: true, usesServerSettings: false, providers: ['TWILIO', 'SMS_MISR'] },
+    ],
+    providers: [otpProvider('0', 'TWILIO'), otpProvider('1', 'SMS_MISR')],
+  };
+
+  async function openOtp(...permissions: Permission[]): Promise<void> {
+    TestBed.inject(Auth).user.set({ id: '01a2c40f-0000-7000-8000-000000000001', roles: ['ADMIN'], permissions } as unknown as User);
+    // jsdom has no dialogs.
+    HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function () { this.open = false; };
+    await harness.navigateByUrl('/settings/otp');
+    await reply('/api/code-providers', codeSettings);
+  }
+
+  it('keeps the settings in a menu that opens, for those who may see one', async () => {
+    const asAdmin = (...permissions: Permission[]) => TestBed.inject(Auth).user.set({ id: '01a2c40f-0000-7000-8000-000000000001', roles: ['ADMIN'], permissions } as unknown as User);
+    asAdmin('CODE_PROVIDER_READ');
+    await harness.navigateByUrl('/shell');
+    const page = harness.routeNativeElement!;
+    const menu = page.querySelector<HTMLElement>('#settings-menu')!;
+    const button = page.querySelector<HTMLButtonElement>('[aria-controls="settings-menu"]')!;
+    expect(menu.hidden).toBe(true);
+    button.click();
+    harness.detectChanges();
+    expect(menu.hidden).toBe(false);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(menu.querySelector('a')!.getAttribute('href')).toBe('/settings/otp');
+    asAdmin('USER_READ');
+    harness.detectChanges();
+    expect(page.querySelector('#settings-menu')).toBeNull();
+  });
+
+  it('shows an admin how codes are sent without letting them change it', async () => {
+    await openOtp('CODE_PROVIDER_READ');
+    expect(text()).toContain('Twilio');
+    const page = harness.routeNativeElement!;
+    expect(page.querySelectorAll('section button').length).toBe(0);
+    expect(page.querySelector<HTMLInputElement>('section input')!.disabled).toBe(true);
+  });
+
+  it('edits a provider without knowing its secret, and changes the order of the channels', async () => {
+    await openOtp('CODE_PROVIDER_READ', 'CODE_PROVIDER_UPDATE');
+    const button = (name: string) => harness.routeNativeElement!.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+    button('Edit: Twilio').click();
+    harness.detectChanges();
+    await settle();
+    const form = harness.routeNativeElement!.querySelector('form')!;
+    expect(form.querySelector<HTMLInputElement>('#provider-authToken')!.value).toBe('');
+    form.dispatchEvent(new Event('submit'));
+    const saved = server.expectOne('/api/code-providers/01a2c40f-0000-7000-8000-000000000020');
+    expect(saved.request.body).toEqual({ settings: { accountSid: 'AC1', authToken: '' } });
+    saved.flush(ok(null));
+    await settle();
+    await reply('/api/code-providers', codeSettings);
+
+    harness.routeNativeElement!.querySelector<HTMLInputElement>('#use-SMS')!.click();
+    const status = server.expectOne('/api/code-providers/channels/SMS/status');
+    expect(status.request.body).toEqual({ active: false });
+    status.flush(ok(null));
+    await settle();
+    await reply('/api/code-providers', codeSettings);
+
+    button('Move up: SMS').click();
+    expect(server.expectOne('/api/code-providers/channels').request.body).toEqual({ channels: ['SMS', 'WHATSAPP'] });
+    server.match(() => true);
+  });
+
+  it('changes the order of the providers', async () => {
+    await openOtp('CODE_PROVIDER_READ', 'CODE_PROVIDER_UPDATE');
+    expect(text()).toContain('Twilio, then SMS Misr');
+    expect(text()).not.toContain('Add provider');
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[aria-label="Move up: SMS Misr"]')!.click();
+    expect(server.expectOne('/api/code-providers/order').request.body).toEqual({
+      providers: ['01a2c40f-0000-7000-8000-000000000021', '01a2c40f-0000-7000-8000-000000000020'],
+    });
+  });
+
+  it('sends a reset code again by the chosen channel, after a minute', async () => {
+    await harness.navigateByUrl('/forgot');
+    const page = harness.routeNativeElement!;
+    const input = page.querySelector<HTMLInputElement>('#identifier')!;
+    input.value = 'me@example.com';
+    input.dispatchEvent(new Event('input'));
+    vi.useFakeTimers();
+    try {
+      const wait = async () => { await vi.advanceTimersByTimeAsync(1); harness.detectChanges(); };
+      page.querySelector('form')!.dispatchEvent(new Event('submit'));
+      const first = server.expectOne('/api/auth/forgot-password');
+      expect(first.request.body).toEqual({ identifier: 'me@example.com', channel: undefined });
+      first.flush(ok(null));
+      await wait();
+      server.expectOne('/api/auth/codes/channels?purpose=RESET_PASSWORD').flush(ok(['SMS', 'EMAIL']));
+      await wait();
+      const byEmail = [...page.querySelectorAll('button')].find((it) => it.textContent!.trim() === 'Email')!;
+      expect(byEmail.disabled).toBe(true);
+      await vi.advanceTimersByTimeAsync(60_000);
+      harness.detectChanges();
+      expect(byEmail.disabled).toBe(false);
+      byEmail.click();
+      expect(server.expectOne('/api/auth/forgot-password').request.body).toEqual({ identifier: 'me@example.com', channel: 'EMAIL' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lists deleted records by kind and restores one', async () => {
