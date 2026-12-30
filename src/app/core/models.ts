@@ -17,6 +17,7 @@ export type UserStatus = (typeof STATUSES)[number];
 /** As they are grouped on the roles page. */
 export const PERMISSION_GROUPS = [
   { name: 'users', permissions: ['USER_READ', 'USER_CREATE', 'USER_UPDATE', 'USER_STATUS_UPDATE', 'USER_ROLE_ASSIGN', 'TEACHER_REVIEW', 'TEACHING_UPDATE'] },
+  { name: 'seasonsAndGroups', permissions: ['SEASON_UPDATE'] },
   { name: 'students', permissions: ['CHILD_READ', 'MEMBERSHIP_READ', 'MEMBERSHIP_UPDATE'] },
   {
     name: 'centers',
@@ -34,7 +35,8 @@ export const PERMISSION_GROUPS = [
     permissions: [
       'MY_CHILDREN_READ', 'MY_CHILDREN_CREATE', 'MY_CHILDREN_UPDATE', 'MY_CHILDREN_DELETE', 'MY_MEMBERSHIPS_READ',
       'MY_TEACHING_READ', 'MY_TEACHING_UPDATE', 'MY_DOCUMENTS_READ', 'MY_DOCUMENTS_UPDATE', 'MY_STUDENTS_READ',
-      'MY_STUDENTS_UPDATE', 'MY_SESSIONS_READ', 'MY_SESSIONS_UPDATE', 'MY_CENTER_READ', 'MY_CENTER_UPDATE',
+      'MY_STUDENTS_UPDATE', 'MY_SEASONS_READ', 'MY_SEASONS_UPDATE',
+      'MY_SESSIONS_READ', 'MY_SESSIONS_UPDATE', 'MY_CENTER_READ', 'MY_CENTER_UPDATE',
     ],
   },
 ] as const;
@@ -98,9 +100,14 @@ export interface PlacesAndPrices {
   prices: { grade: string; place: Place; oneSession: number; severalSessions: number; term: number; fullYear: number }[];
 }
 
+/** Whose seasons a page shows. `TEACHER_AT_MY_CENTER` is only for reading, what a teacher of my center has there. */
+export type SeasonOwner = { kind: 'MY_CENTER' } | { kind: 'CENTER' | 'TEACHER' | 'TEACHER_AT_MY_CENTER'; id: string };
+
 /** Dates are days, such as 2026-09-01. */
-export interface TeachingSession {
+export interface Season {
   id: string;
+  /** Whose season it is. Null when it belongs to a teacher. */
+  center: { id: string; name: string } | null;
   startDate: string;
   endDate: string;
   /** Saved after its last day. */
@@ -110,6 +117,7 @@ export interface TeachingSession {
 }
 
 export interface Slot {
+  id: string;
   day: 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
   /** Null when it repeats every week. */
   date: string | null;
@@ -118,8 +126,44 @@ export interface Slot {
   minutes: number;
 }
 
+/** Null while the slot is free. */
+export interface SeasonSlot extends Slot {
+  group: { id: string; name: string } | null;
+}
+
+/** Has either a day, for every week, or a date. */
+export interface SaveSlot {
+  day: Slot['day'] | null;
+  date: string | null;
+  startTime: string;
+  minutes: number;
+}
+
+/** Of the sessions that have ended. */
+export interface Progress {
+  sessionCount: number;
+  attendancePercent: number | null;
+}
+
+/** `groupProgress` is in the same order as `groups`. */
+export interface SeasonDetails {
+  season: Season;
+  groups: TeachingGroup[];
+  progress: Progress;
+  groupProgress: { groupId: string; progress: Progress }[];
+}
+
+/** `studentProgress` is in the same order as `students`. */
+export interface GroupDetails {
+  group: TeachingGroup;
+  students: GroupStudent[];
+  progress: Progress;
+  studentProgress: { kind: GroupStudent['kind']; id: string; attendedCount: number; sessionCount: number; quizAverage: number | null }[];
+}
+
 export interface TeachingGroup {
   id: string;
+  teacher: { id: string; fullName: string };
   name: string;
   grade: string;
   place: Place;
@@ -140,11 +184,90 @@ export interface GroupStudent {
   pricePerSession: number | null;
 }
 
-/** A group that a student is in, with its teacher and session. */
+/** A group that a student is in, with its teacher and season. */
 export interface StudyGroup extends Pick<GroupStudent, 'paysFor' | 'paidInCash' | 'pricePerSession'> {
   teacher: TeacherOption;
-  session: Pick<TeachingSession, 'id' | 'startDate' | 'endDate' | 'status'>;
+  season: Pick<Season, 'id' | 'startDate' | 'endDate' | 'status'>;
   group: TeachingGroup;
+}
+
+export interface SaveGroup {
+  name: string;
+  grade: string;
+  seats: number;
+  /** All of them. Those left out are free again. */
+  slotIds: string[];
+  /** Only for a new group of a center. */
+  teacherId?: string;
+  /** Only for a group of a teacher. A center needs `centerId` too. */
+  place?: Place;
+  centerId?: string | null;
+}
+
+export type Attendance = 'PRESENT' | 'LATE' | 'ABSENT';
+export type Behavior = 'GREAT' | 'GOOD' | 'NEEDS_CARE';
+
+/** What a teacher writes about a lesson. Null until they do. */
+export interface LessonReport {
+  topic: string | null;
+  homework: string | null;
+  homeworkDue: string | null;
+  reportSentAt: string | null;
+}
+
+/** What a teacher notes about one student in a lesson. */
+export interface LessonNotes {
+  /** Of the quiz, 0 to 10. */
+  mark: number | null;
+  behavior: Behavior | null;
+  /** For the parent. */
+  parentNote: string | null;
+}
+
+/** One lesson of a group, which its teacher started. */
+export interface TeachingSession extends LessonReport {
+  id: string;
+  seasonId: string;
+  group: { id: string; name: string };
+  grade: string;
+  place: Place;
+  center: { id: string; name: string } | null;
+  /** The day and time it was planned for, such as 2026-09-01 and 17:00. */
+  date: string;
+  startTime: string;
+  minutes: number;
+  status: 'RUNNING' | 'ENDED';
+  startedAt: string;
+  endedAt: string | null;
+  studentCount: number;
+  presentCount: number;
+  lateCount: number;
+  absentCount: number;
+  quizTitle: string | null;
+  quizAverage: number | null;
+}
+
+/** With the name and price of the day of the session. */
+export interface SessionStudent extends Pick<GroupStudent, 'kind' | 'id' | 'fullName' | 'paysFor' | 'pricePerSession'>, LessonNotes {
+  /** Null until the teacher takes attendance. */
+  attendance: Attendance | null;
+  note: string | null;
+}
+
+/** A session of one student. */
+export interface StudentSession extends Pick<TeachingSession, 'id' | 'seasonId' | 'group' | 'date' | 'startTime' | 'minutes' | 'status'>, LessonReport, LessonNotes {
+  teacher: TeacherOption;
+  attendance: Attendance | null;
+  note: string | null;
+}
+
+/** The counts are of all sessions, not only of this page. */
+export interface AttendanceHistory {
+  presentCount: number;
+  lateCount: number;
+  absentCount: number;
+  quizAverage: number | null;
+  sessions: Page<StudentSession>;
 }
 
 export interface Child {
@@ -292,16 +415,16 @@ export interface AuditLogEntry {
 }
 
 /** What can be restored. Every kind needs a tab and a hint in i18n. */
-export const DELETED_KINDS = ['CHILD', 'SESSION', 'GROUP', 'CENTER', 'GRADE', 'SUBJECT'] as const;
+export const DELETED_KINDS = ['CHILD', 'SEASON', 'GROUP', 'CENTER', 'GRADE', 'SUBJECT'] as const;
 export type DeletedKind = (typeof DELETED_KINDS)[number];
 
 export interface DeletedRecord {
   id: string;
-  /** Null for a session. */
+  /** Null for a season. */
   name: string | null;
-  /** Who manages the child, or the teacher of the session or group. */
+  /** Who manages the child, or the teacher of the season or group. */
   owner: Pick<User, 'id' | 'fullName'> | null;
-  /** Only for sessions and groups. */
+  /** Only for seasons and groups. */
   startDate: string | null;
   endDate: string | null;
   deletedAt: string;

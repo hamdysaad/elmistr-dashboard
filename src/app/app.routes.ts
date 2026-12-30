@@ -24,6 +24,7 @@ export const routes: Routes = [
       { path: 'settings', pathMatch: 'full', redirectTo: 'settings/otp' },
       { path: 'settings/otp', canActivate: [requires('CODE_PROVIDER_READ')], loadComponent: () => import('./pages/otp-settings').then((m) => m.OtpSettingsPage) },
       { path: 'my-center', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-center').then((m) => m.MyCenterPage) },
+      { path: 'my-seasons', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-seasons').then((m) => m.MySeasonsPage) },
       { path: 'my-teachers', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-teachers').then((m) => m.MyTeachersPage) },
       { path: 'my-teachers/:id', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-teacher').then((m) => m.MyTeacherPage) },
       { path: 'my-students/:kind/:id', canActivate: [requires('MY_STUDENTS_READ')], loadComponent: () => import('./pages/my-student').then((m) => m.MyStudentPage) },

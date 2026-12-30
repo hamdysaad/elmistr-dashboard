@@ -83,6 +83,8 @@
       </section>
     }
 
+    <app-seasons-card [owner]="{ kind: 'CENTER', id: center.id }" [grades]="grades.hasValue() ? grades.value() : undefined" />
+
     @if (auth.can('MEMBERSHIP_READ')) { <app-students-card of="centers" [id]="center.id" /> }
 
     @if (auth.can('CENTER_ACCOUNT_READ')) {

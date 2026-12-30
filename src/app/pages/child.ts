@@ -9,6 +9,7 @@ import { I18n } from '../core/i18n';
 import { LoadState } from '../core/load-state';
 import { OptionNamePipe } from '../core/option-name.pipe';
 import { TextKeyPipe } from '../core/text-key.pipe';
+import { AttendanceCard } from './attendance-card';
 import { MembershipsCard } from './memberships-card';
 import { AuditDetails } from './audit-details';
 import { AuditLogCard } from './audit-log-card';
@@ -17,7 +18,7 @@ import { StudyGroupsCard } from './study-groups-card';
 /** Everything about one child, and how to reach the user who manages them. */
 @Component({
   selector: 'app-child',
-  imports: [AuditDetails, AuditLogCard, Avatar, BackLink, LoadState, MembershipsCard, OptionNamePipe, RouterLink, StudyGroupsCard, TextKeyPipe],
+  imports: [AttendanceCard, AuditDetails, AuditLogCard, Avatar, BackLink, LoadState, MembershipsCard, OptionNamePipe, RouterLink, StudyGroupsCard, TextKeyPipe],
   template: `
     <app-back-link list="/children">{{ i18n.t('children') }}</app-back-link>
     @if (loaded.hasValue()) {
@@ -57,6 +58,7 @@ import { StudyGroupsCard } from './study-groups-card';
         </section>
         @if (auth.can('MEMBERSHIP_READ')) {
           <app-study-groups-card #groups kind="CHILD" [grades]="grades.hasValue() ? grades.value() : undefined" [id]="child.id" />
+          <app-attendance-card kind="CHILD" [id]="child.id" />
           <app-memberships-card of="children" [id]="child.id" [editable]="auth.can('MEMBERSHIP_UPDATE')" (changed)="groups.reload()" />
         }
         <app-audit-log-card kind="CHILD" [id]="child.id" />

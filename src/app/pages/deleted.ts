@@ -46,8 +46,8 @@ import { Toast } from '../core/toast';
             <table class="table table-stack stack-pairs align-middle mb-0">
               <thead>
                 <tr>
-                  @if (shownKind() !== 'SESSION') { <th scope="col">{{ i18n.t(nameLabel()) }}</th> }
-                  @if (hasDates()) { <th scope="col">{{ i18n.t('session') }}</th> }
+                  @if (shownKind() !== 'SEASON') { <th scope="col">{{ i18n.t(nameLabel()) }}</th> }
+                  @if (hasDates()) { <th scope="col">{{ i18n.t('season') }}</th> }
                   @if (ownerLabel(); as label) { <th scope="col">{{ i18n.t(label) }}</th> }
                   <th scope="col">{{ i18n.t('deletedOn') }}</th>
                   <th scope="col">{{ i18n.t('deletedByWhom') }}</th>
@@ -57,13 +57,13 @@ import { Toast } from '../core/toast';
               <tbody>
                 @for (record of result.items; track record.id) {
                   <tr>
-                    @if (shownKind() !== 'SESSION') { <td class="fw-medium"><bdi>{{ record.name }}</bdi></td> }
-                    @if (hasDates()) { <td class="text-nowrap" [attr.data-label]="i18n.t('session')">{{ dates(record) }}</td> }
+                    @if (shownKind() !== 'SEASON') { <td class="fw-medium"><bdi>{{ record.name }}</bdi></td> }
+                    @if (hasDates()) { <td class="text-nowrap" [attr.data-label]="i18n.t('season')">{{ dates(record) }}</td> }
                     @if (ownerLabel(); as label) {
                       <td [attr.data-label]="i18n.t(label)">
                         @if (record.owner; as person) {
                           @if (auth.can('USER_READ')) { <a [routerLink]="['/users', person.id]"><bdi>{{ person.fullName || i18n.t('notSignedUp') }}</bdi></a> } @else { <bdi>{{ person.fullName || i18n.t('notSignedUp') }}</bdi> }
-                        }
+                        } @else { <bdi>{{ record.name }}</bdi> }
                       </td>
                     }
                     <td class="text-nowrap text-secondary" [attr.data-label]="i18n.t('deletedOn')">{{ i18n.dateTime(record.deletedAt) }}</td>
@@ -93,7 +93,7 @@ export class DeletedPage extends ListPage {
   readonly kind = input<string>();
   protected readonly kinds = DELETED_KINDS;
   protected readonly shownKind = computed(() => DELETED_KINDS.find((it) => it === this.kind()) ?? 'CHILD');
-  protected readonly hasDates = computed(() => this.shownKind() === 'SESSION' || this.shownKind() === 'GROUP');
+  protected readonly hasDates = computed(() => this.shownKind() === 'SEASON' || this.shownKind() === 'GROUP');
   protected readonly nameLabel = computed<TextKey>(() => (this.shownKind() === 'GROUP' ? 'group' : this.shownKind() === 'CHILD' ? 'child' : 'recordName'));
   protected readonly ownerLabel = computed<TextKey | null>(() => (this.shownKind() === 'CHILD' ? 'role.USER' : this.hasDates() ? 'role.TEACHER' : null));
   protected readonly busy = signal(false);

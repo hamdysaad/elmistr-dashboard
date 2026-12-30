@@ -5,7 +5,7 @@ import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
 import { LoadState } from '../core/load-state';
-import { CatalogOption, TeachingGroup } from '../core/models';
+import { CatalogOption, SeasonOwner, TeachingGroup } from '../core/models';
 import { OptionNamePipe } from '../core/option-name.pipe';
 import { TextKeyPipe } from '../core/text-key.pipe';
 
@@ -24,6 +24,7 @@ import { TextKeyPipe } from '../core/text-key.pipe';
               <dt>{{ i18n.t('where') }}</dt>
               <dd>{{ i18n.t('place.' + group.place | textKey) }}@if (group.center; as center) { <div class="small text-secondary"><bdi>{{ center.name }}</bdi></div> }</dd>
             </div>
+            <div><dt>{{ i18n.t('role.TEACHER') }}</dt><dd><bdi>{{ group.teacher.fullName }}</bdi></dd></div>
             <div><dt>{{ i18n.t('seatsTaken') }}</dt><dd>{{ group.studentCount }} {{ i18n.t('of') }} {{ group.seats }}</dd></div>
             <div><dt>{{ i18n.t('oneSession') }}</dt><dd>@if (group.price; as price) { {{ price.oneSession }} {{ i18n.t('egp') }} } @else { – }</dd></div>
           </dl>
@@ -36,15 +37,21 @@ import { TextKeyPipe } from '../core/text-key.pipe';
           <h3 class="h6 mt-4 mb-2">{{ i18n.t('students') }}</h3>
           @if (students.hasValue()) {
             <ul class="list-unstyled mb-0">
-              @for (student of students.value().students; track student.kind + student.id) {
+              @for (student of students.value().students; track student.kind + student.id; let index = $index) {
                 <li class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
                   <div>
-                    @if (atMyCenter() || student.kind === 'USER' || auth.can('CHILD_READ')) {
-                      <a class="row-link fw-medium" [routerLink]="atMyCenter() ? ['/my-students', student.kind, student.id] : [student.kind === 'CHILD' ? '/children' : '/users', student.id]" (click)="dialog.close()"><bdi>{{ student.fullName }}</bdi></a>
+                    @if (forCenter() || student.kind === 'USER' || auth.can('CHILD_READ')) {
+                      <a class="row-link fw-medium" [routerLink]="forCenter() ? ['/my-students', student.kind, student.id] : [student.kind === 'CHILD' ? '/children' : '/users', student.id]" (click)="dialog.close()"><bdi>{{ student.fullName }}</bdi></a>
                     } @else { <bdi class="fw-medium">{{ student.fullName }}</bdi> }
                     <div class="small text-secondary">
                       {{ i18n.t('pays.' + student.paysFor | textKey) }}@if (student.pricePerSession !== null) {&ngsp;· {{ student.pricePerSession }} {{ i18n.t('perSession') }} }
                     </div>
+                    @let done = students.value().studentProgress[index];
+                    @if (done.sessionCount > 0) {
+                      <div class="small text-secondary">
+                        {{ i18n.t('cameTo') }} {{ done.attendedCount }} {{ i18n.t('of') }} {{ done.sessionCount }}@if (done.quizAverage !== null) {&ngsp;· {{ i18n.t('quizAverage') }} {{ done.quizAverage }} {{ i18n.t('outOfTen') }} }
+                      </div>
+                    }
                   </div>
                   @if (student.paidInCash) { <span class="role-tag">{{ i18n.t('paidInCash') }}</span> }
                 </li>
@@ -62,20 +69,21 @@ export class GroupDialog {
   protected readonly auth = inject(Auth);
   private readonly api = inject(Api);
   readonly grades = input<CatalogOption[]>();
-  /** For a center account, which sees only the groups that meet there. */
-  readonly atMyCenter = input(false);
+  /** Whose season it is in. */
+  private readonly owner = signal<SeasonOwner | null>(null);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-  protected readonly maySeeStudents = computed(() => this.auth.can(this.atMyCenter() ? 'MY_STUDENTS_READ' : 'MEMBERSHIP_READ'));
-  private readonly teacherId = signal('');
+  /** The students have other pages for a center account. */
+  protected readonly forCenter = computed(() => this.owner()?.kind === 'MY_CENTER' || this.owner()?.kind === 'TEACHER_AT_MY_CENTER');
+  protected readonly maySeeStudents = computed(() => this.auth.can(this.forCenter() ? 'MY_STUDENTS_READ' : 'MEMBERSHIP_READ'));
   protected readonly shown = signal<TeachingGroup | null>(null);
   protected readonly students = rxResource({
-    params: () => (this.shown() && this.maySeeStudents() ? { teacher: this.teacherId(), group: this.shown()!.id } : undefined),
-    stream: ({ params }) => this.api.group(params.teacher, params.group, this.atMyCenter()),
+    params: () => (this.shown() && this.owner() && this.maySeeStudents() ? { owner: this.owner()!, id: this.shown()!.id } : undefined),
+    stream: ({ params }) => this.api.group(params.owner, params.id),
   });
 
-  open(teacherId: string, group: TeachingGroup): void {
-    this.teacherId.set(teacherId);
+  open(owner: SeasonOwner, group: TeachingGroup): void {
+    this.owner.set(owner);
     this.shown.set(group);
     this.dialog().nativeElement.showModal();
   }

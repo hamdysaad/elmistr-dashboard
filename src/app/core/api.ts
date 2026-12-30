@@ -3,11 +3,12 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { I18n } from './i18n';
 import {
-  Audit, AuditedKind, AuditLogEntry, BaseResponse, CatalogEntry, CatalogFilter, CatalogKind, CatalogOption, Center, CenterMedia,
-  CenterOption, CenterStudent, CenterTeacher, Child, ChildDetails, ChildFilter, CodeProvider, CodeSettings, CreateCatalogEntry, CreateUser, DeletedKind, DeletedRecord,
-  GroupStudent, ListFilter, Memberships, OtpChannel, Page, Permission, PlacesAndPrices, Role, RoleName, Student, StudyGroup, TeacherFile,
-  TeacherOption, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry, UpdateCenter, UpdateUser, User,
-  UserFilter, UserStatus,
+  AttendanceHistory, Audit, AuditedKind, AuditLogEntry, BaseResponse, CatalogEntry, CatalogFilter, CatalogKind,
+  CatalogOption, Center, CenterMedia, CenterOption, CenterStudent, CenterTeacher, Child, ChildDetails, ChildFilter,
+  CodeProvider, CodeSettings, CreateCatalogEntry, CreateUser, DeletedKind, DeletedRecord, GroupDetails, GroupStudent,
+  ListFilter, Memberships, OtpChannel, Page, Permission, PlacesAndPrices, Role, RoleName, SaveGroup, SaveSlot, Season,
+  SeasonDetails, SeasonOwner, SeasonSlot, SessionStudent, Student, StudyGroup, TeacherFile, TeacherOption, TeacherProfile,
+  TeachingGroup, TeachingSession, UpdateCatalogEntry, UpdateCenter, UpdateUser, User, UserFilter, UserStatus,
 } from './models';
 
 type Params = Record<string, string | number | boolean>;
@@ -20,6 +21,18 @@ const listParams = (filter: object): Params => ({ size: 20, ...Object.fromEntrie
 const centerUrl = (id: string | null) => (id === null ? '/api/me/center' : `/api/centers/${id}`);
 
 const teacherUrl = (id: string, atMyCenter: boolean) => (atMyCenter ? `/api/me/center/teachers/${id}` : `/api/users/${id}`);
+
+const seasonOwnerUrl = (owner: SeasonOwner) => {
+  switch (owner.kind) {
+    case 'MY_CENTER': return centerUrl(null);
+    case 'CENTER': return centerUrl(owner.id);
+    case 'TEACHER': return teacherUrl(owner.id, false);
+    case 'TEACHER_AT_MY_CENTER': return teacherUrl(owner.id, true);
+  }
+};
+
+const studentUrl = (kind: Student['kind'], id: string, atMyCenter: boolean) =>
+  atMyCenter ? `/api/me/center/students/${kind}/${id}` : `/api/${kind === 'CHILD' ? 'children' : 'users'}/${id}`;
 
 @Injectable({ providedIn: 'root' })
 export class Api {
@@ -57,17 +70,64 @@ export class Api {
     return this.get<PlacesAndPrices>(`/api/users/${userId}/places-and-prices`);
   }
 
-  /** For a center account, only what its teacher has at the center. The same goes for the two below. */
-  sessions(teacherId: string, atMyCenter: boolean): Observable<TeachingSession[]> {
-    return this.get<TeachingSession[]>(`${teacherUrl(teacherId, atMyCenter)}/sessions`);
+  seasons(owner: SeasonOwner): Observable<Season[]> {
+    return this.get<Season[]>(`${seasonOwnerUrl(owner)}/seasons`);
   }
 
-  session(teacherId: string, id: string, atMyCenter: boolean): Observable<{ session: TeachingSession; groups: TeachingGroup[] }> {
-    return this.get<{ session: TeachingSession; groups: TeachingGroup[] }>(`${teacherUrl(teacherId, atMyCenter)}/sessions/${id}`);
+  season(owner: SeasonOwner, id: string): Observable<SeasonDetails> {
+    return this.get<SeasonDetails>(`${seasonOwnerUrl(owner)}/seasons/${id}`);
   }
 
-  group(teacherId: string, id: string, atMyCenter: boolean): Observable<{ group: TeachingGroup; students: GroupStudent[] }> {
-    return this.get<{ group: TeachingGroup; students: GroupStudent[] }>(`${teacherUrl(teacherId, atMyCenter)}/groups/${id}`);
+  /** Adds one without an [id]. */
+  saveSeason(owner: SeasonOwner, id: string | null, dates: { startDate: string; endDate: string }): Observable<Season> {
+    const url = `${seasonOwnerUrl(owner)}/seasons`;
+    return id ? this.patch<Season>(`${url}/${id}`, dates) : this.post<Season>(url, dates);
+  }
+
+  seasonSlots(owner: SeasonOwner, seasonId: string): Observable<SeasonSlot[]> {
+    return this.get<SeasonSlot[]>(`${seasonOwnerUrl(owner)}/seasons/${seasonId}/slots`);
+  }
+
+  addSlots(owner: SeasonOwner, seasonId: string, slots: SaveSlot[]): Observable<SeasonSlot[]> {
+    return this.post<SeasonSlot[]>(`${seasonOwnerUrl(owner)}/seasons/${seasonId}/slots`, { slots });
+  }
+
+  updateSlot(owner: SeasonOwner, id: string, slot: SaveSlot): Observable<SeasonSlot> {
+    return this.put<SeasonSlot>(`${seasonOwnerUrl(owner)}/slots/${id}`, slot);
+  }
+
+  group(owner: SeasonOwner, id: string): Observable<GroupDetails> {
+    return this.get<GroupDetails>(`${seasonOwnerUrl(owner)}/groups/${id}`);
+  }
+
+  addGroup(owner: SeasonOwner, seasonId: string, group: SaveGroup): Observable<TeachingGroup> {
+    return this.post<TeachingGroup>(`${seasonOwnerUrl(owner)}/seasons/${seasonId}/groups`, group);
+  }
+
+  updateGroup(owner: SeasonOwner, id: string, group: SaveGroup): Observable<TeachingGroup> {
+    return this.patch<TeachingGroup>(`${seasonOwnerUrl(owner)}/groups/${id}`, group);
+  }
+
+  deleteFromSeason(owner: SeasonOwner, kind: 'seasons' | 'groups' | 'slots', id: string): Observable<void> {
+    return this.delete<void>(`${seasonOwnerUrl(owner)}/${kind}/${id}`);
+  }
+
+  /** Everyone in it: someone left out leaves the group. */
+  saveGroupStudents(owner: SeasonOwner, id: string, students: Pick<GroupStudent, 'kind' | 'id'>[]): Observable<GroupDetails> {
+    return this.put<GroupDetails>(`${seasonOwnerUrl(owner)}/groups/${id}/students`, { students });
+  }
+
+  updateGroupStudent(owner: SeasonOwner, groupId: string, student: Pick<GroupStudent, 'kind' | 'id'>, change: Partial<Pick<GroupStudent, 'paysFor' | 'paidInCash'>>): Observable<GroupStudent> {
+    return this.patch<GroupStudent>(`${seasonOwnerUrl(owner)}/groups/${groupId}/students/${student.kind}/${student.id}`, change);
+  }
+
+  /** For a center account, only those that its teacher has at the center. */
+  sessions(teacherId: string, page: number, atMyCenter: boolean): Observable<Page<TeachingSession>> {
+    return this.get<Page<TeachingSession>>(`${teacherUrl(teacherId, atMyCenter)}/sessions`, { params: { page, size: 10 } });
+  }
+
+  session(teacherId: string, id: string, atMyCenter: boolean): Observable<{ session: TeachingSession; students: SessionStudent[] }> {
+    return this.get<{ session: TeachingSession; students: SessionStudent[] }>(`${teacherUrl(teacherId, atMyCenter)}/sessions/${id}`);
   }
 
   files(userId: string): Observable<TeacherFile[]> {
@@ -111,8 +171,8 @@ export class Api {
     return this.delete<void>(`/api/centers/${id}`);
   }
 
-  centerTeachers(id: string, page: number): Observable<Page<User>> {
-    return this.get<Page<User>>(`/api/centers/${id}/teachers`, { params: listParams({ page }) });
+  centerTeachers(id: string, page: number, search = ''): Observable<Page<User>> {
+    return this.get<Page<User>>(`/api/centers/${id}/teachers`, { params: listParams({ page, search }) });
   }
 
   /** The people who sign in for a center. */
@@ -147,8 +207,11 @@ export class Api {
 
   /** For a center account, only the groups that meet there. */
   studyGroups(kind: Student['kind'], id: string, atMyCenter: boolean): Observable<StudyGroup[]> {
-    const student = atMyCenter ? `/api/me/center/students/${kind}/${id}` : `/api/${kind === 'CHILD' ? 'children' : 'users'}/${id}`;
-    return this.get<StudyGroup[]>(`${student}/study-groups`);
+    return this.get<StudyGroup[]>(`${studentUrl(kind, id, atMyCenter)}/study-groups`);
+  }
+
+  attendance(kind: Student['kind'], id: string, page: number, atMyCenter: boolean): Observable<AttendanceHistory> {
+    return this.get<AttendanceHistory>(`${studentUrl(kind, id, atMyCenter)}/attendance`, { params: { page, size: 10 } });
   }
 
   myCenterStudent(kind: Student['kind'], id: string): Observable<CenterStudent> {
@@ -197,8 +260,8 @@ export class Api {
   }
 
   /** Who learns with a teacher or at a center. */
-  students(of: 'users' | 'centers', id: string, page: number): Observable<Page<Student>> {
-    return this.get<Page<Student>>(`/api/${of}/${id}/students`, { params: listParams({ page }) });
+  students(of: 'users' | 'centers', id: string, page: number, search = ''): Observable<Page<Student>> {
+    return this.get<Page<Student>>(`/api/${of}/${id}/students`, { params: listParams({ page, search }) });
   }
 
   memberships(of: 'users' | 'children', id: string): Observable<Memberships> {

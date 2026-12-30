@@ -15,6 +15,7 @@ import { CenterDialog } from './center-dialog';
 import { CenterMediaCard } from './center-media-card';
 import { PasswordDialog } from './password-dialog';
 import { Choice, PickerDialog } from './picker-dialog';
+import { SeasonsCard } from './seasons-card';
 import { StudentsCard } from './students-card';
 import { UserDialog } from './user-dialog';
 import { AuditDetails } from './audit-details';
@@ -23,7 +24,7 @@ import { AuditLogCard } from './audit-log-card';
 /** One center: where it is, how it looks, and who teaches and learns there. */
 @Component({
   selector: 'app-center',
-  imports: [AuditDetails, AuditLogCard, Avatar, BackLink, CenterDialog, CenterMediaCard, LoadState, Pager, PasswordDialog, PickerDialog, RouterLink, StudentsCard, TextKeyPipe, UserDialog],
+  imports: [AuditDetails, AuditLogCard, Avatar, BackLink, CenterDialog, CenterMediaCard, LoadState, Pager, PasswordDialog, PickerDialog, RouterLink, SeasonsCard, StudentsCard, TextKeyPipe, UserDialog],
   templateUrl: './center.html',
 })
 export class CenterPage {
@@ -49,6 +50,8 @@ export class CenterPage {
     params: () => (this.auth.can('USER_READ') ? { id: this.id(), page: this.page() } : undefined),
     stream: ({ params }) => this.api.centerTeachers(params.id, params.page),
   });
+
+  protected readonly grades = rxResource({ params: () => this.i18n.language(), stream: () => this.api.catalogOptions('grades') });
 
   protected readonly accounts = rxResource({
     params: () => (this.auth.can('CENTER_ACCOUNT_READ') ? this.id() : undefined),

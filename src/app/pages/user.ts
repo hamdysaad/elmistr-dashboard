@@ -13,21 +13,23 @@ import { TeacherFile, User, UserStatus } from '../core/models';
 import { OptionNamePipe } from '../core/option-name.pipe';
 import { TextKeyPipe } from '../core/text-key.pipe';
 import { Toast } from '../core/toast';
+import { AttendanceCard } from './attendance-card';
 import { TeacherFileView } from './teacher-file';
 import { MembershipsCard } from './memberships-card';
 import { Choice, PickerDialog } from './picker-dialog';
-import { SessionsCard } from './sessions-card';
+import { SeasonsCard } from './seasons-card';
 import { StudentsCard } from './students-card';
 import { StudyGroupsCard } from './study-groups-card';
 import { TeachingDialog } from './teaching-dialog';
 import { UserDialog } from './user-dialog';
 import { AuditDetails } from './audit-details';
 import { AuditLogCard } from './audit-log-card';
+import { SessionsCard } from './sessions-card';
 
 /** Everything about one user. For a teacher this is also where their documents are checked. */
 @Component({
   selector: 'app-user',
-  imports: [AuditDetails, AuditLogCard, Avatar, BackLink, FormsModule, LoadState, MembershipsCard, OptionNamePipe, PickerDialog, RouterLink, SessionsCard, StudentsCard, StudyGroupsCard, TeacherFileView, TeachingDialog, TextKeyPipe, UserDialog],
+  imports: [AttendanceCard, AuditDetails, AuditLogCard, Avatar, BackLink, FormsModule, LoadState, MembershipsCard, OptionNamePipe, PickerDialog, RouterLink, SeasonsCard, SessionsCard, StudentsCard, StudyGroupsCard, TeacherFileView, TeachingDialog, TextKeyPipe, UserDialog],
   templateUrl: './user.html',
 })
 export class UserPage {

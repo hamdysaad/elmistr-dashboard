@@ -63,6 +63,7 @@ const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permiss
             }
             @if (auth.can('MY_CENTER_READ')) {
               <a routerLink="/my-center" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-building" aria-hidden="true"></i>{{ i18n.t('myCenter') }}</a>
+              <a routerLink="/my-seasons" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ i18n.t('mySeasons') }}</a>
               <a routerLink="/my-teachers" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-person-video3" aria-hidden="true"></i>{{ i18n.t('myTeachers') }}</a>
             }
             @if (auth.can('MY_STUDENTS_READ')) {

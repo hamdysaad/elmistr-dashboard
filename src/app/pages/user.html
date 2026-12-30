@@ -171,7 +171,8 @@
       </section>
     }
 
-    @if (user.roles.includes('TEACHER')) { <app-sessions-card [teacherId]="user.id" [grades]="grades()" /> }
+    @if (user.roles.includes('TEACHER')) { <app-seasons-card [owner]="{ kind: 'TEACHER', id: user.id }" [grades]="grades()" [allowed]="auth.canWith('SEASON_UPDATE', user)" /> }
+    @if (user.roles.includes('TEACHER')) { <app-sessions-card [teacherId]="user.id" /> }
 
     @if (user.roles.includes('TEACHER') && auth.can('MEMBERSHIP_READ')) { <app-students-card of="users" [id]="user.id" /> }
 
@@ -211,6 +212,7 @@
     }
     @if (user.roles.includes('USER') && auth.can('MEMBERSHIP_READ')) {
       <app-study-groups-card #groups kind="USER" [grades]="grades()" [id]="user.id" />
+      <app-attendance-card kind="USER" [id]="user.id" />
       <app-memberships-card of="users" [id]="user.id" [editable]="auth.canWith('MEMBERSHIP_UPDATE', user)" (changed)="groups.reload()" />
     }
     <app-audit-log-card kind="USER" [id]="user.id" />

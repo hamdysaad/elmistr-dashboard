@@ -12,12 +12,13 @@ import { Student } from '../core/models';
 import { OptionNamePipe } from '../core/option-name.pipe';
 import { TextKeyPipe } from '../core/text-key.pipe';
 import { Toast } from '../core/toast';
+import { AttendanceCard } from './attendance-card';
 import { StudyGroupsCard } from './study-groups-card';
 
 /** A student of the center that is signed in. */
 @Component({
   selector: 'app-my-student',
-  imports: [Avatar, BackLink, LoadState, OptionNamePipe, RouterLink, StudyGroupsCard, TextKeyPipe],
+  imports: [AttendanceCard, Avatar, BackLink, LoadState, OptionNamePipe, RouterLink, StudyGroupsCard, TextKeyPipe],
   template: `
     <app-back-link list="/my-students">{{ i18n.t('myStudents') }}</app-back-link>
     @if (loaded.hasValue()) {
@@ -43,6 +44,7 @@ import { StudyGroupsCard } from './study-groups-card';
           </dl>
         </section>
         <app-study-groups-card [grades]="grades.hasValue() ? grades.value() : undefined" [kind]="student.kind" [id]="student.id" [atMyCenter]="true" />
+        <app-attendance-card [kind]="student.kind" [id]="student.id" [atMyCenter]="true" />
         <section class="card">
           <h2 class="h5 p-4 pb-3 mb-0">{{ i18n.t('teachersHere') }}</h2>
           @if (student.teachers.length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noTeachers') }}</p> }
