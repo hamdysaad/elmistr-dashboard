@@ -22,7 +22,10 @@ import { PlanCard } from './plan-card';
         <h1 class="h3 mb-1">{{ i18n.t('subscriptions') }}</h1>
         <p class="text-secondary mb-0">{{ i18n.t('subscriptionsHint') }}</p>
       </div>
-      <a class="btn btn-outline-secondary" routerLink="/settings/plans">{{ i18n.t('limitsAndPrices') }}</a>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" routerLink="/store-purchases">{{ i18n.t('storePurchases') }}</a>
+        <a class="btn btn-outline-secondary" routerLink="/settings/plans">{{ i18n.t('limitsAndPrices') }}</a>
+      </div>
     </header>
     <div class="card">
       <div class="d-flex flex-wrap gap-3 p-3 border-bottom">
@@ -67,10 +70,14 @@ import { PlanCard } from './plan-card';
                 @for (it of result.items; track it.teacher.id) {
                   <tr>
                     <td><a class="row-link fw-medium" [routerLink]="['/users', it.teacher.id]"><bdi>{{ it.teacher.fullName }}</bdi></a></td>
-                    <td [attr.data-label]="i18n.t('plan')">{{ i18n.t('plan.' + it.plan | textKey) }}@if (it.period) { <div class="small text-secondary">{{ i18n.t('period.' + it.period | textKey) }} · {{ i18n.number(it.price!) }} {{ i18n.t('egp') }}</div> }</td>
+                    <td [attr.data-label]="i18n.t('plan')">
+                      @if (it.ended ?? it.expired; as over) { {{ i18n.t('plan.' + over.plan | textKey) }}<div class="small text-secondary">{{ i18n.t('period.' + over.period | textKey) }}</div> }
+                      @else { {{ i18n.t('plan.' + it.plan | textKey) }}@if (it.period) { <div class="small text-secondary">{{ i18n.t('period.' + it.period | textKey) }} · {{ i18n.number(it.price!) }} {{ i18n.t('egp') }}</div> } }
+                    </td>
                     <td [attr.data-label]="i18n.t('ends')">
-                      @if (it.endDate) { {{ i18n.day(it.endDate) }} }
-                      @else if (it.ended; as ended) { {{ i18n.t('plan.' + ended.plan | textKey) }}: {{ i18n.day(ended.endDate) }}<div class="small text-secondary">{{ i18n.t('canRenewUntil') }} {{ i18n.day(ended.renewUntil) }}</div> }
+                      @if (it.endDate) { {{ i18n.day(it.endDate) }}@if (it.store) { <div class="small text-secondary">{{ i18n.t('store.' + it.store | textKey) }}@if (it.renews) { · {{ i18n.t('renewsItself') }} }</div> } }
+                      @else if (it.expired; as expired) { {{ i18n.t('endedOn') }} {{ i18n.day(expired.endDate) }} }
+                      @else if (it.ended; as ended) { {{ i18n.t('endedOn') }} {{ i18n.day(ended.endDate) }}<div class="small text-secondary">{{ i18n.t('canRenewUntil') }} {{ i18n.day(ended.renewUntil) }}</div> }
                       @else { – }
                     </td>
                     <td class="text-nowrap" [attr.data-label]="i18n.t('students')">{{ it.studentCount }}@if (it.maxStudents !== null) {&ngsp;{{ i18n.t('of') }} {{ it.maxStudents }} }</td>

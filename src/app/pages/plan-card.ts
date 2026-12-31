@@ -20,6 +20,7 @@ import { Toast } from '../core/toast';
         @if (editable() && loaded.hasValue()) {
           <div class="d-flex gap-2">
             @if (loaded.value().current.period) { <button class="btn btn-sm btn-outline-danger" (click)="stopBox.showModal()">{{ i18n.t('endPlan') }}</button> }
+            @if (loaded.value().renewal) { <button class="btn btn-sm btn-primary" (click)="error.set(''); renewBox.showModal()">{{ i18n.t('renewPlan') }} {{ i18n.t('plan.' + loaded.value().renewal!.plan | textKey) }}</button> }
             <button class="btn btn-sm btn-outline-secondary" (click)="open()">{{ i18n.t('givePlan') }}</button>
           </div>
         }
@@ -30,12 +31,14 @@ import { Toast } from '../core/toast';
           <p class="mb-1"><span class="fw-medium">{{ i18n.t('plan.' + current.plan.code | textKey) }}</span>
             @if (current.period) { &ngsp;· {{ i18n.t('period.' + current.period | textKey) }} · {{ i18n.t('until') }} {{ i18n.day(current.endDate!) }} }
           </p>
+          @if (current.store) { <p class="text-secondary mb-1">{{ i18n.t('boughtIn') }} {{ i18n.t('store.' + current.store | textKey) }}@if (current.renews) { · {{ i18n.t('renewsItself') }} }</p> }
           <p class="text-secondary mb-0">{{ i18n.t('ownStudents') }}: {{ current.studentCount }}@if (current.plan.maxStudents !== null) {&ngsp;{{ i18n.t('of') }} {{ current.plan.maxStudents }} }</p>
           @if (!current.limitsOn) { <p class="text-secondary small mt-2 mb-0">{{ i18n.t('limitsOffHint') }}</p> }
           @if (current.ended; as ended) {
             <p class="mt-2 mb-0">{{ i18n.t('plan.' + ended.plan | textKey) }}: {{ i18n.t('endedOn') }} {{ i18n.day(ended.endDate) }}. {{ i18n.t('canRenewUntil') }} {{ i18n.day(ended.renewUntil) }}.</p>
             @if (current.limitsOn) { <p class="text-secondary small mb-0">{{ i18n.t('renewHint') }}</p> }
           }
+          @else if (shown.renewal; as last) { <p class="mt-2 mb-0">{{ i18n.t('plan.' + last.plan | textKey) }}: {{ i18n.t('endedOn') }} {{ i18n.day(last.endedOn) }}.</p> }
           @if (current.mustChooseGroups) { <p class="text-danger mt-2 mb-0">{{ i18n.t('mustChooseGroups') }}</p> }
           @if (withStatus(current.groups, 'FINISHING'); as groups) {
             @if (groups.length) { <p class="mt-2 mb-0">{{ i18n.t('finishingGroups') }}: @for (it of groups; track it.id) { <bdi>{{ it.name }}</bdi> ({{ i18n.t('until') }} {{ i18n.day(it.paidUntil!) }}){{ $last ? '' : ', ' }} }</p> }
@@ -58,7 +61,9 @@ import { Toast } from '../core/toast';
                       @if (it.stoppedAt) { <div class="small text-secondary">{{ i18n.t('stoppedOn') }} {{ i18n.date(it.stoppedAt) }}</div> }
                     </td>
                     <td [attr.data-label]="i18n.t('price')">{{ it.price }} {{ i18n.t('egp') }}</td>
-                    <td [attr.data-label]="i18n.t('from')">@if (it.givenBy; as by) { <bdi>{{ by.fullName }}</bdi> } @else { – }</td>
+                    <td [attr.data-label]="i18n.t('from')">@if (it.givenBy; as by) { <bdi>{{ by.fullName }}</bdi> } @else if (it.store) { {{ i18n.t('store.' + it.store | textKey) }} } @else { – }
+                      @if (it.cash; as cash) { <div class="small text-secondary">{{ i18n.t('receivedCash') }} {{ i18n.number(cash.amount) }} {{ i18n.t('egp') }} · {{ i18n.dateTime(cash.receivedAt) }}</div> }
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -97,10 +102,29 @@ import { Toast } from '../core/toast';
       </form>
     </dialog>
 
+    <dialog #renewBox aria-labelledby="renew-title">
+      @if (loaded.value()?.renewal; as renewal) {
+        <div class="p-4">
+          <h2 id="renew-title" class="h5">{{ i18n.t('renewPlan') }}</h2>
+          <p class="mb-2"><span class="fw-medium">{{ i18n.t('plan.' + renewal.plan | textKey) }}</span>&ngsp;· {{ i18n.t('period.' + renewal.period | textKey) }}@if (renewal.endDate) { · {{ i18n.t('until') }} {{ i18n.day(renewal.endDate) }} }</p>
+          @if (renewal.endDate) {
+            <p class="fs-5 fw-medium mb-2">{{ i18n.number(renewal.price) }} {{ i18n.t('egp') }}, {{ i18n.t('inCash') }}</p>
+            <p class="text-secondary mb-0">{{ i18n.t('renewPlanHint') }}</p>
+          } @else { <p class="text-danger mb-0">{{ i18n.t('renewNeedsSeason') }}</p> }
+          @if (error()) { <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error() }}</div> }
+        </div>
+        <div class="dialog-footer">
+          <button type="button" class="btn btn-outline-secondary" (click)="renewBox.close()">{{ i18n.t('cancel') }}</button>
+          <button type="button" class="btn btn-primary" [disabled]="busy() || !renewal.endDate" (click)="renew(renewBox)">{{ i18n.t('cashReceivedRenew') }}</button>
+        </div>
+      }
+    </dialog>
+
     <dialog #stopBox aria-labelledby="stop-title">
       <div class="p-4">
         <h2 id="stop-title" class="h5">{{ i18n.t('endPlanQuestion') }}</h2>
         <p class="mb-0">{{ i18n.t('endPlanExplain') }}</p>
+        @if (loaded.value()?.current?.renews) { <p class="text-danger mt-2 mb-0">{{ i18n.t('endRenewingExplain') }}</p> }
       </div>
       <div class="dialog-footer">
         <button type="button" class="btn btn-outline-secondary" (click)="stopBox.close()">{{ i18n.t('cancel') }}</button>
@@ -147,6 +171,22 @@ export class PlanCard {
     try {
       await firstValueFrom(this.api.givePlan(this.teacherId(), this.plan(), this.period()));
       this.box().nativeElement.close();
+      this.toast.show(this.i18n.t('saved'));
+      this.loaded.reload();
+    } catch (error) {
+      this.error.set(this.errors.read(error).message);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async renew(dialog: HTMLDialogElement): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      await firstValueFrom(this.api.renewPlan(this.teacherId()));
+      dialog.close();
       this.toast.show(this.i18n.t('saved'));
       this.loaded.reload();
     } catch (error) {

@@ -9,11 +9,12 @@ import { LoadState } from '../core/load-state';
 import { PaymentGateway } from '../core/models';
 import { TextKeyPipe } from '../core/text-key.pipe';
 import { Toast } from '../core/toast';
+import { StoreSettingsPart } from './store-settings';
 
-/** Settings: the companies that take payments. */
+/** Settings: the companies that take the payments of parents, and the stores that take those of teachers. */
 @Component({
   selector: 'app-payment-settings',
-  imports: [FormsModule, LoadState, TextKeyPipe],
+  imports: [FormsModule, LoadState, StoreSettingsPart, TextKeyPipe],
   templateUrl: './payment-settings.html',
 })
 export class PaymentSettingsPage {

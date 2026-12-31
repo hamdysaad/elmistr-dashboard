@@ -51,7 +51,7 @@ const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permiss
               <a routerLink="/payout-accounts" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-wallet2" aria-hidden="true"></i>{{ i18n.t('payoutAccounts') }}</a>
             }
             @if (auth.can('PLAN_READ')) {
-              <a routerLink="/subscriptions" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-stars" aria-hidden="true"></i>{{ i18n.t('subscriptions') }}</a>
+              <a routerLink="/subscriptions" [class.active]="onSubscriptions()" [attr.aria-current]="onSubscriptions() ? 'page' : null"><i class="bi bi-stars" aria-hidden="true"></i>{{ i18n.t('subscriptions') }}</a>
             }
             @if (auth.can('GRADE_READ')) {
               <a routerLink="/grades" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-mortarboard" aria-hidden="true"></i>{{ i18n.t('grades') }}</a>
@@ -111,6 +111,8 @@ export class Shell {
   );
   /** The online payments are a tab of them, with its own address. */
   protected readonly onPayments = computed(() => /^\/(online-)?payments/.test(this.url()));
+  /** The same goes for what was bought in the stores. */
+  protected readonly onSubscriptions = computed(() => /^\/(subscriptions|store-purchases)/.test(this.url()));
   /** Two links lead to /users, so which one is current depends on the review filter, whatever else is filtered. */
   protected readonly section = computed(() => {
     const { root, queryParams } = this.router.parseUrl(this.url());

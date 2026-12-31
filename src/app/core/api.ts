@@ -9,7 +9,7 @@ import {
   GroupOverview, GroupStudent, ListFilter, Memberships, Money, MoneyFilter, OnlinePayment, OtpChannel, Page, Payment, PaymentGateway, PaymentSettings, PayoutAccount, PayoutAccountDetails, Permission,
   PlacesAndPrices, Plan, PlanCode, PlanPeriod, PlanSettings, Refund, Role, RoleName,
   SaveGroup, SaveSlot, Season, SeasonDetails, SeasonOverview, SeasonOwner, SeasonSlot, SessionDetails, SessionFilter, SessionOverview,
-  Student, StudyGroup, Subscription, TeacherFile, TeacherOption, TeacherPlanDetails, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry,
+  StoreAccount, StorePurchase, StoreSettings, StoreType, Student, StudyGroup, Subscription, TeacherFile, TeacherOption, TeacherPlanDetails, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry,
   UpdateCenter, UpdateUser, User, UserFilter, UserStatus,
 } from './models';
 
@@ -408,6 +408,11 @@ export class Api {
     return this.post<TeacherPlanDetails>(`/api/users/${teacherId}/plan`, { plan, period });
   }
 
+  /** Only after the ended plan was paid in cash. */
+  renewPlan(teacherId: string): Observable<TeacherPlanDetails> {
+    return this.post<TeacherPlanDetails>(`/api/users/${teacherId}/plan/renewal`, {});
+  }
+
   endPlan(teacherId: string): Observable<void> {
     return this.delete<void>(`/api/users/${teacherId}/plan`);
   }
@@ -456,6 +461,27 @@ export class Api {
 
   checkPayoutAccount(teacherId: string, answer: { approved: boolean; merchantId: string | null; reason: string | null }): Observable<PayoutAccountDetails> {
     return this.put<PayoutAccountDetails>(`/api/payout-accounts/${teacherId}/check`, answer);
+  }
+
+  storeSettings(): Observable<StoreSettings> {
+    return this.get<StoreSettings>('/api/stores');
+  }
+
+  /** Empty secrets keep what is saved. */
+  updateStore(type: StoreType, changes: { settings?: Record<string, string>; allowsTests?: boolean }): Observable<StoreAccount> {
+    return this.patch<StoreAccount>(`/api/stores/${type}`, changes);
+  }
+
+  setStoreActive(type: StoreType, active: boolean): Observable<StoreAccount> {
+    return this.put<StoreAccount>(`/api/stores/${type}/status`, { active });
+  }
+
+  storePurchases(filter: object): Observable<Page<StorePurchase>> {
+    return this.get<Page<StorePurchase>>('/api/store-purchases', { params: listParams(filter) });
+  }
+
+  markStorePurchaseReviewed(id: string): Observable<void> {
+    return this.put<void>(`/api/store-purchases/${id}/reviewed`, {});
   }
 
   paymentSettings(): Observable<PaymentSettings> {

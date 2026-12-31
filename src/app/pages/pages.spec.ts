@@ -29,6 +29,7 @@ import { PlanSettingsPage } from './plan-settings';
 import { RolesPage } from './roles';
 import { SessionsPage } from './sessions';
 import { Shell } from './shell';
+import { StorePurchasesPage } from './store-purchases';
 import { SubscriptionsPage } from './subscriptions';
 import { UserPage } from './user';
 import { UsersPage } from './users';
@@ -79,6 +80,7 @@ describe('Management pages', () => {
             { path: 'online-payments', component: OnlinePaymentsPage },
             { path: 'payout-accounts', component: PayoutAccountsPage },
             { path: 'subscriptions', component: SubscriptionsPage },
+            { path: 'store-purchases', component: StorePurchasesPage },
             { path: 'settings/otp', component: OtpSettingsPage },
             { path: 'settings/payments', component: PaymentSettingsPage },
             { path: 'settings/plans', component: PlanSettingsPage },
@@ -1142,11 +1144,12 @@ describe('Management pages', () => {
   });
 
   it('lists the plans of all teachers, and only those who may change them can manage one', async () => {
-    const row = { teacher: booking.teacher, plan: 'FREE', state: 'ENDED', period: null, startDate: null, endDate: null, price: null, ended: { plan: 'PLUS', period: 'MONTH', endDate: '2026-12-28', renewUntil: '2027-01-04' }, studentCount: 40, maxStudents: 10 };
+    const row = { teacher: booking.teacher, plan: 'FREE', state: 'ENDED', period: null, startDate: null, endDate: null, price: null, ended: { plan: 'PLUS', period: 'MONTH', endDate: '2026-12-28', renewUntil: '2027-01-04' }, expired: null, studentCount: 40, maxStudents: 10 };
+    const earlier = { ...row, state: 'EXPIRED', ended: null, expired: { plan: 'MAX', period: 'SEASON', endDate: '2026-11-01' } };
     signInAs('PLAN_READ', 'PLAN_UPDATE');
     await harness.navigateByUrl('/subscriptions?state=ENDED');
-    expect((await flush('/api/subscriptions', page(row))).get('state')).toBe('ENDED');
-    for (const shown of ['Plus: 28 Dec 2026', 'renew until 4 Jan 2027', '40 of 10', 'Can renew']) expect(shownText()).toContain(shown);
+    expect((await flush('/api/subscriptions', page(row, earlier))).get('state')).toBe('ENDED');
+    for (const shown of ['Plus', 'ended on 28 Dec 2026', 'renew until 4 Jan 2027', '40 of 10', 'Expired within 7 days', 'Max', 'ended on 1 Nov 2026', 'Expired earlier']) expect(shownText()).toContain(shown);
     const manage = harness.routeNativeElement!.querySelector<HTMLButtonElement>('tbody button')!;
     expect(manage.textContent).toContain('Manage');
     manage.click();
@@ -1187,5 +1190,73 @@ describe('Management pages', () => {
     await settle();
     const saved = server.expectOne('/api/payout-accounts/t1/check');
     expect(saved.request.body).toEqual({ approved: true, merchantId: '5501', reason: null });
+  });
+
+  it('sets up a store with a key file, and lists the products to make', async () => {
+    const store = {
+      type: 'APP_STORE', active: false, ready: false, allowsTests: false, fields: [{ name: 'bundleId', secret: false, required: true, isFile: false }, { name: 'privateKey', secret: true, required: true, isFile: true }],
+      settings: { bundleId: 'com.elmistr.teacher' }, notificationUrl: 'https://elmistr.test/api/store-notifications/APP_STORE/k', lastUsedAt: null, lastFailedAt: null, lastError: null,
+    };
+    signInAs('PAYMENT_GATEWAY_READ', 'PAYMENT_GATEWAY_UPDATE');
+    await harness.navigateByUrl('/settings/payments');
+    await flush('/api/payment-gateways', { canReceive: true, gateways: [] });
+    await flush('/api/stores', { stores: [store], products: [{ id: 'plus_season_from_start', plan: 'PLUS', period: 'SEASON', from: 'START', price: 800 }] });
+    for (const shown of ['App Store', 'plus_season_from_start', '800 EGP', 'for teachers on Start']) expect(shownText()).toContain(shown);
+    const page = harness.routeNativeElement!.querySelector('app-store-settings')!;
+    page.querySelector<HTMLButtonElement>('tbody button')!.click();
+    await new Promise((done) => setTimeout(done));
+    harness.detectChanges();
+    expect(page.querySelector<HTMLInputElement>('#store-address')!.value).toContain('/APP_STORE/k');
+    const file = page.querySelector<HTMLInputElement>('#store-privateKey')!;
+    Object.defineProperty(file, 'files', { value: [new File(['the key'], 'key.p8')] });
+    file.dispatchEvent(new Event('change'));
+    await new Promise((done) => setTimeout(done, 20));
+    page.querySelector<HTMLButtonElement>('dialog .btn-primary')!.click();
+    await settle();
+    const saved = server.expectOne('/api/stores/APP_STORE');
+    expect(saved.request.body).toEqual({ settings: { bundleId: 'com.elmistr.teacher', privateKey: 'the key' } });
+  });
+
+  it('lists what teachers bought in the stores, and what needs a decision', async () => {
+    const row = {
+      id: 's1', teacher: booking.teacher, store: 'GOOGLE_PLAY', plan: 'START', period: 'MONTH', status: 'PAID', renews: true, expiresAt: '2027-02-01T10:00:00Z', isTest: true, needsReview: true,
+      payments: [{ id: 'm1', amount: 149, currency: 'EGP', paidAt: '2027-01-01T10:00:00Z', orderId: 'GPA.1', refundedAt: null }, { id: 'm2', amount: null, currency: null, paidAt: '2026-12-01T10:00:00Z', orderId: 'GPA.0', refundedAt: '2026-12-03T10:00:00Z' }],
+    };
+    signInAs('PLAN_READ', 'PLAN_UPDATE');
+    await harness.navigateByUrl('/store-purchases?needsReview=true&store=GOOGLE_PLAY');
+    const params = await flush('/api/store-purchases', page(row));
+    expect([params.get('needsReview'), params.get('store')]).toEqual(['true', 'GOOGLE_PLAY']);
+    for (const shown of ['Hala Mostafa', '149 EGP', 'GPA.1', 'Amount not known', 'Refunded', 'renews on 1 Feb 2027', 'Needs a decision']) expect(shownText()).toContain(shown);
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('tbody .btn-outline-secondary')!.click();
+    server.expectOne((it) => it.method === 'PUT' && it.url === '/api/store-purchases/s1/reviewed').flush(ok(null));
+    await settle();
+    server.expectOne((it) => it.url === '/api/store-purchases');
+  });
+
+  it('renews a plan that ended after the cash was received', async () => {
+    const plan = { code: 'FREE', maxStudents: 20, monthlyPrice: 0, seasonPrice: 0 };
+    const current = { limitsOn: true, plan, period: null, startDate: null, endDate: null, studentCount: 5, studentsLeft: 15, mustChooseGroups: false, ended: null, groups: [] };
+    const old = { id: 'h1', plan: 'START', period: 'MONTH', price: 149, startDate: '2026-11-01', endDate: '2026-11-30', stoppedAt: null, givenBy: null, store: 'GOOGLE_PLAY', cash: null };
+    const url = '/api/users/01a2c40f-0000-7000-8000-000000000007/plan';
+    await openTeacher('USER_READ', 'PLAN_READ', 'PLAN_UPDATE');
+    server.expectOne(url).flush(ok({ current, history: [old], renewal: { plan: 'START', period: 'MONTH', price: 149, endedOn: '2026-11-30', endDate: '2027-01-30' } }));
+    await settle();
+    harness.detectChanges();
+    const card = harness.routeNativeElement!.querySelector('app-plan-card')!;
+    const dialog = card.querySelector('[aria-labelledby="renew-title"]')!;
+    for (const text of ['Renew Start', 'Start: ended on 30 Nov 2026']) expect(card.textContent!.replace(/\s+/g, ' ')).toContain(text);
+    expect(dialog.textContent!.replace(/\s+/g, ' ')).toContain('149 EGP, in cash');
+    dialog.querySelector<HTMLButtonElement>('.btn-primary')!.click();
+    const request = server.expectOne(`${url}/renewal`);
+    expect(request.request.method).toBe('POST');
+    request.flush(ok({}));
+    await settle();
+    const renewed = { ...old, id: 'h2', store: null, givenBy: { id: 'a1', fullName: 'Omar Admin' }, cash: { amount: 149, receivedAt: '2026-12-31T10:00:00Z' } };
+    server.expectOne(url).flush(ok({ current: { ...current, period: 'MONTH', endDate: '2027-01-30' }, history: [renewed, old], renewal: null }));
+    await settle();
+    harness.detectChanges();
+    const shown = card.textContent!.replace(/\s+/g, ' ');
+    for (const text of ['Omar Admin', 'Received in cash: 149 EGP · 31 Dec 2026']) expect(shown).toContain(text);
+    expect([...card.querySelectorAll('section button')].map((it) => it.textContent!.trim())).toEqual(['End the plan', 'Give a plan']);
   });
 });

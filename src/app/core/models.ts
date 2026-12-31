@@ -579,6 +579,10 @@ export interface TeacherPlan {
   period: PlanPeriod | null;
   startDate: string | null;
   endDate: string | null;
+  /** Null when an admin gave it. */
+  store: StoreType | null;
+  /** The store takes the next month by itself. */
+  renews: boolean;
   studentCount: number;
   studentsLeft: number | null;
   mustChooseGroups: boolean;
@@ -591,7 +595,56 @@ export interface TeacherPlan {
 export interface TeacherPlanDetails {
   current: TeacherPlan;
   /** The latest first, also the current one. */
-  history: { id: string; plan: PlanCode; period: PlanPeriod; price: number; startDate: string; endDate: string; stoppedAt: string | null; givenBy: { id: string; fullName: string } | null }[];
+  history: { id: string; plan: PlanCode; period: PlanPeriod; price: number; startDate: string; endDate: string; stoppedAt: string | null; givenBy: { id: string; fullName: string } | null; store: StoreType | null; cash: { amount: number; receivedAt: string } | null }[];
+  /** The last plan again. Null while there is a plan, or without one before. `endDate` is null when there is no season for it. */
+  renewal: { plan: PlanCode; period: PlanPeriod; endedOn: string; price: number; endDate: string | null } | null;
+}
+
+/** Where teachers buy plans. */
+export const STORES = ['GOOGLE_PLAY', 'APP_STORE'] as const;
+export type StoreType = (typeof STORES)[number];
+
+export interface StoreAccount {
+  type: StoreType;
+  active: boolean;
+  /** False while its details are missing. It cannot be turned on then. */
+  ready: boolean;
+  /** Whether purchases without real money count. */
+  allowsTests: boolean;
+  fields: { name: string; secret: boolean; required: boolean; isFile: boolean }[];
+  /** Without the secrets. */
+  settings: Record<string, string>;
+  /** To enter at the store. Null while the server does not know its own address. */
+  notificationUrl: string | null;
+  lastUsedAt: string | null;
+  lastFailedAt: string | null;
+  lastError: string | null;
+}
+
+export interface StoreSettings {
+  stores: StoreAccount[];
+  /** What has to be made in each store. */
+  products: { id: string; plan: PlanCode; period: PlanPeriod; from: PlanCode | null; price: number }[];
+}
+
+export const STORE_PURCHASE_STATUSES = ['WAITING', 'PAID', 'ENDED', 'REFUNDED', 'FAILED'] as const;
+
+/** What a teacher bought in a store. */
+export interface StorePurchase {
+  id: string;
+  teacher: PersonOption;
+  store: StoreType;
+  plan: PlanCode;
+  period: PlanPeriod;
+  status: (typeof STORE_PURCHASE_STATUSES)[number];
+  renews: boolean;
+  /** Only for a month. */
+  expiresAt: string | null;
+  isTest: boolean;
+  /** It was paid, but the plan could not be started or changed. */
+  needsReview: boolean;
+  /** The latest first. `amount` is null when the store does not tell. */
+  payments: { id: string; amount: number | null; currency: string | null; paidAt: string; orderId: string; refundedAt: string | null }[];
 }
 
 export type PaymentMethod = 'CARD' | 'WALLET' | 'STORE';
@@ -629,7 +682,7 @@ export const PAYMENT_STATUSES = ['DUE', 'LATE', 'PAID', 'NO_CHARGE', 'CANCELLED'
 export const REFUND_STATUSES = ['TO_REFUND', 'REFUNDED', 'NOT_RECEIVED'] as const;
 export const ONLINE_PAYMENT_STATUSES = ['PENDING', 'PAID', 'FAILED', 'EXPIRED'] as const;
 export const PAYOUT_STATUSES = ['CHECKING', 'CHECKED', 'REJECTED'] as const;
-export const SUBSCRIPTION_STATES = ['ACTIVE', 'ENDING', 'ENDED', 'FREE'] as const;
+export const SUBSCRIPTION_STATES = ['ACTIVE', 'ENDING', 'ENDED', 'EXPIRED', 'FREE'] as const;
 
 export interface PersonOption {
   id: string;
@@ -782,7 +835,13 @@ export interface Subscription {
   period: PlanPeriod | null;
   endDate: string | null;
   price: number | null;
-  ended: { plan: PlanCode; endDate: string; renewUntil: string } | null;
+  /** In the 7 days to renew. */
+  ended: { plan: PlanCode; period: PlanPeriod; endDate: string; renewUntil: string } | null;
+  /** After them. */
+  expired: { plan: PlanCode; period: PlanPeriod; endDate: string } | null;
   studentCount: number;
   maxStudents: number | null;
+  store: StoreType | null;
+  /** The store takes the next month by itself. */
+  renews: boolean;
 }
