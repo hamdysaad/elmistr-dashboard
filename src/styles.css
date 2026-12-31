@@ -105,10 +105,10 @@ input[dir='auto']:placeholder-shown { direction: inherit; }
 .status { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.65rem; border-radius: 1rem; font-size: 0.85rem; white-space: nowrap; background: #e2f3e8; color: #17603a; }
 .status::before { content: ''; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; }
 .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; }
-.status:is([data-status='WAITING'], [data-status='DUE'], [data-status='TO_REFUND'], [data-status='ENDING']) { background: #fdeccf; color: #7a4a00; }
+.status:is([data-status='WAITING'], [data-status='DUE'], [data-status='TO_REFUND'], [data-status='ENDING'], [data-status='CHECKING'], [data-status='PENDING']) { background: #fdeccf; color: #7a4a00; }
 .status:is([data-status='OFFERED'], [data-status='ACCEPTED']) { background: var(--blue-tint); color: var(--blue-dark); }
-.status:is([data-status='LATE'], [data-status='NOT_PAID'], [data-status='NOT_RECEIVED']) { background: #fbe3e1; color: #8c1d18; }
-.status:is([data-status='ENDED'], [data-status='DECLINED'], [data-status='CANCELLED'], [data-status='NOT_ANSWERED'], [data-status='FINISHED'], [data-status='NO_CHARGE'], [data-status='FREE']) { background: #eceef1; color: #4b5563; }
+.status:is([data-status='LATE'], [data-status='NOT_PAID'], [data-status='NOT_RECEIVED'], [data-status='FAILED'], [data-status='REJECTED']) { background: #fbe3e1; color: #8c1d18; }
+.status:is([data-status='ENDED'], [data-status='DECLINED'], [data-status='CANCELLED'], [data-status='NOT_ANSWERED'], [data-status='FINISHED'], [data-status='NO_CHARGE'], [data-status='FREE'], [data-status='EXPIRED']) { background: #eceef1; color: #4b5563; }
 .status[data-status='PENDING_APPROVAL'] { background: #fdeccf; color: #7a4a00; }
 .status[data-status='INVITED'] { background: var(--blue-tint); color: var(--blue-dark); }
 .status[data-status='SUSPENDED'] { background: #fbe3e1; color: #8c1d18; }

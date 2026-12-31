@@ -45,7 +45,10 @@ const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permiss
             }
             @if (auth.can('BOOKING_READ')) {
               <a routerLink="/bookings" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-calendar-check" aria-hidden="true"></i>{{ i18n.t('bookings') }}</a>
-              <a routerLink="/payments" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-cash-coin" aria-hidden="true"></i>{{ i18n.t('payments') }}</a>
+              <a routerLink="/payments" [class.active]="onPayments()" [attr.aria-current]="onPayments() ? 'page' : null"><i class="bi bi-cash-coin" aria-hidden="true"></i>{{ i18n.t('payments') }}</a>
+            }
+            @if (auth.can('PAYOUT_ACCOUNT_READ')) {
+              <a routerLink="/payout-accounts" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-wallet2" aria-hidden="true"></i>{{ i18n.t('payoutAccounts') }}</a>
             }
             @if (auth.can('PLAN_READ')) {
               <a routerLink="/subscriptions" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-stars" aria-hidden="true"></i>{{ i18n.t('subscriptions') }}</a>
@@ -106,6 +109,8 @@ export class Shell {
     this.router.events.pipe(filter((event) => event instanceof NavigationEnd), map(() => this.router.url)),
     { initialValue: this.router.url },
   );
+  /** The online payments are a tab of them, with its own address. */
+  protected readonly onPayments = computed(() => /^\/(online-)?payments/.test(this.url()));
   /** Two links lead to /users, so which one is current depends on the review filter, whatever else is filtered. */
   protected readonly section = computed(() => {
     const { root, queryParams } = this.router.parseUrl(this.url());

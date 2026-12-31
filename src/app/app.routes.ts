@@ -23,6 +23,8 @@ export const routes: Routes = [
       { path: 'sessions', canActivate: [requires('USER_READ')], loadComponent: () => import('./pages/sessions').then((m) => m.SessionsPage) },
       { path: 'bookings', canActivate: [requires('BOOKING_READ')], loadComponent: () => import('./pages/bookings').then((m) => m.BookingsPage) },
       { path: 'payments', canActivate: [requires('BOOKING_READ')], loadComponent: () => import('./pages/payments').then((m) => m.PaymentsPage) },
+      { path: 'online-payments', canActivate: [requires('BOOKING_READ')], loadComponent: () => import('./pages/online-payments').then((m) => m.OnlinePaymentsPage) },
+      { path: 'payout-accounts', canActivate: [requires('PAYOUT_ACCOUNT_READ')], loadComponent: () => import('./pages/payout-accounts').then((m) => m.PayoutAccountsPage) },
       { path: 'subscriptions', canActivate: [requires('PLAN_READ')], loadComponent: () => import('./pages/subscriptions').then((m) => m.SubscriptionsPage) },
       { path: 'grades', canActivate: [requires('GRADE_READ')], data: { kind: 'grades' }, loadComponent: () => import('./pages/catalog').then((m) => m.CatalogPage) },
       { path: 'subjects', canActivate: [requires('SUBJECT_READ')], data: { kind: 'subjects' }, loadComponent: () => import('./pages/catalog').then((m) => m.CatalogPage) },

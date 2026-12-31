@@ -6,7 +6,7 @@ import {
   AttendanceHistory, Audit, AuditedKind, AuditLogEntry, BaseResponse, Booking, BookingDetails, CatalogEntry, CatalogFilter, CatalogKind,
   CatalogOption, Center, CenterMedia, CenterOption, CenterStudent, CenterTeacher, Child, ChildDetails, ChildFilter,
   CodeProvider, CodeSettings, CreateCatalogEntry, CreateUser, DeletedKind, DeletedRecord, GroupDetails, GroupFilter,
-  GroupOverview, GroupStudent, ListFilter, Memberships, Money, MoneyFilter, OtpChannel, Page, Payment, PaymentGateway, PaymentSettings, Permission,
+  GroupOverview, GroupStudent, ListFilter, Memberships, Money, MoneyFilter, OnlinePayment, OtpChannel, Page, Payment, PaymentGateway, PaymentSettings, PayoutAccount, PayoutAccountDetails, Permission,
   PlacesAndPrices, Plan, PlanCode, PlanPeriod, PlanSettings, Refund, Role, RoleName,
   SaveGroup, SaveSlot, Season, SeasonDetails, SeasonOverview, SeasonOwner, SeasonSlot, SessionDetails, SessionFilter, SessionOverview,
   Student, StudyGroup, Subscription, TeacherFile, TeacherOption, TeacherPlanDetails, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry,
@@ -435,6 +435,27 @@ export class Api {
   /** Of everyone, or of one teacher or parent. The dates only limit what was received and refunded. */
   money(filter: Pick<MoneyFilter, 'teacherId' | 'userId' | 'from' | 'to'>): Observable<Money> {
     return this.get<Money>('/api/payments/totals', { params: Object.fromEntries(Object.entries(filter).filter(([, value]) => value)) });
+  }
+
+  /** `needsReview` is `true` for money that has to go back. */
+  onlinePayments(filter: MoneyFilter & { needsReview?: string }): Observable<Page<OnlinePayment>> {
+    return this.get<Page<OnlinePayment>>('/api/online-payments', { params: listParams(filter) });
+  }
+
+  markOnlinePaymentReviewed(id: string): Observable<void> {
+    return this.put<void>(`/api/online-payments/${id}/reviewed`, {});
+  }
+
+  payoutAccounts(filter: object): Observable<Page<PayoutAccount>> {
+    return this.get<Page<PayoutAccount>>('/api/payout-accounts', { params: listParams(filter) });
+  }
+
+  payoutAccount(teacherId: string): Observable<PayoutAccountDetails> {
+    return this.get<PayoutAccountDetails>(`/api/payout-accounts/${teacherId}`);
+  }
+
+  checkPayoutAccount(teacherId: string, answer: { approved: boolean; merchantId: string | null; reason: string | null }): Observable<PayoutAccountDetails> {
+    return this.put<PayoutAccountDetails>(`/api/payout-accounts/${teacherId}/check`, answer);
   }
 
   paymentSettings(): Observable<PaymentSettings> {

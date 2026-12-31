@@ -12,7 +12,7 @@ const REFRESH_KEY = 'elmistr.refreshToken';
 const HOME_PAGES: [Permission, string][] = [
   ['USER_READ', '/users'], ['ROLE_READ', '/roles'], ['GRADE_READ', '/grades'], ['SUBJECT_READ', '/subjects'],
   ['CENTER_READ', '/centers'], ['CHILD_READ', '/children'], ['RECORD_RESTORE', '/deleted'], ['CODE_PROVIDER_READ', '/settings/otp'],
-  ['PLAN_READ', '/settings/plans'], ['PAYMENT_GATEWAY_READ', '/settings/payments'], ['BOOKING_READ', '/bookings'],
+  ['PLAN_READ', '/settings/plans'], ['PAYMENT_GATEWAY_READ', '/settings/payments'], ['BOOKING_READ', '/bookings'], ['PAYOUT_ACCOUNT_READ', '/payout-accounts'],
 ];
 const OWN_HOME_PAGES: [Permission, string][] = [['MY_CENTER_READ', '/my-center'], ['MY_STUDENTS_READ', '/my-students']];
 

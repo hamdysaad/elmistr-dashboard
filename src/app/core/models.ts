@@ -30,7 +30,7 @@ export const PERMISSION_GROUPS = [
   { name: 'subjects', permissions: ['SUBJECT_READ', 'SUBJECT_CREATE', 'SUBJECT_UPDATE', 'SUBJECT_DELETE'] },
   { name: 'rolesAndPermissions', permissions: ['ROLE_READ', 'ROLE_UPDATE', 'AUDIT_READ', 'RECORD_RESTORE'] },
   { name: 'otp', permissions: ['CODE_PROVIDER_READ', 'CODE_PROVIDER_UPDATE'] },
-  { name: 'plansAndPayments', permissions: ['BOOKING_READ', 'PLAN_READ', 'PLAN_UPDATE', 'PAYMENT_GATEWAY_READ', 'PAYMENT_GATEWAY_UPDATE'] },
+  { name: 'plansAndPayments', permissions: ['BOOKING_READ', 'BOOKING_UPDATE', 'PLAN_READ', 'PLAN_UPDATE', 'PAYMENT_GATEWAY_READ', 'PAYMENT_GATEWAY_UPDATE', 'PAYOUT_ACCOUNT_READ', 'PAYOUT_ACCOUNT_UPDATE'] },
   {
     name: 'ownData',
     permissions: [
@@ -44,9 +44,9 @@ export const PERMISSION_GROUPS = [
 ] as const;
 export type Permission = (typeof PERMISSION_GROUPS)[number]['permissions'][number];
 
-/** Those about a person's own data do nothing for other roles, and only admins can be given those about codes and payment gateways. */
+/** Those about a person's own data do nothing for other roles, and only admins can be given those about codes, payment gateways and payout accounts. */
 export function appliesTo(permission: Permission, role: RoleName): boolean {
-  if (permission.startsWith('CODE_PROVIDER') || permission.startsWith('PAYMENT_GATEWAY')) return role === 'SUPER_ADMIN' || role === 'ADMIN';
+  if (permission.startsWith('CODE_PROVIDER') || permission.startsWith('PAYMENT_GATEWAY') || permission.startsWith('PAYOUT_ACCOUNT')) return role === 'SUPER_ADMIN' || role === 'ADMIN';
   if (!permission.startsWith('MY_')) return true;
   if (permission === 'MY_STUDENTS_READ') return role === 'TEACHER' || role === 'CENTER';
   if (permission === 'MY_STUDENTS_UPDATE' || permission.startsWith('MY_CENTER')) return role === 'CENTER';
@@ -627,6 +627,8 @@ export interface PaymentSettings {
 export const BOOKING_STATUSES = ['WAITING', 'OFFERED', 'ACCEPTED', 'CONFIRMED', 'FINISHED', 'ENDED', 'DECLINED', 'CANCELLED', 'NOT_ANSWERED', 'NOT_PAID'] as const;
 export const PAYMENT_STATUSES = ['DUE', 'LATE', 'PAID', 'NO_CHARGE', 'CANCELLED'] as const;
 export const REFUND_STATUSES = ['TO_REFUND', 'REFUNDED', 'NOT_RECEIVED'] as const;
+export const ONLINE_PAYMENT_STATUSES = ['PENDING', 'PAID', 'FAILED', 'EXPIRED'] as const;
+export const PAYOUT_STATUSES = ['CHECKING', 'CHECKED', 'REJECTED'] as const;
 export const SUBSCRIPTION_STATES = ['ACTIVE', 'ENDING', 'ENDED', 'FREE'] as const;
 
 export interface PersonOption {
@@ -660,6 +662,9 @@ export interface Booking {
   paid: number;
   notPaid: number;
   late: boolean;
+  payWith: 'CASH' | 'ONLINE';
+  /** Until when the first payment must be made online, or the seat is free again. */
+  payBy: string | null;
 }
 
 export interface Payment {
@@ -678,9 +683,11 @@ export interface Payment {
   lastDate: string;
   dueDate: string;
   status: (typeof PAYMENT_STATUSES)[number];
-  method: 'CASH';
+  method: 'CASH' | 'ONLINE';
   paidAt: string | null;
   markedBy: PersonOption | null;
+  /** Only when it was paid online. */
+  online: { way: PaymentMethod; cardEnding: string | null; receiptNumber: string | null } | null;
 }
 
 export interface Refund {
@@ -695,6 +702,50 @@ export interface Refund {
   method: 'CASH' | 'TRANSFER' | null;
   createdAt: string;
   refundedAt: string | null;
+}
+
+/** One time that a parent went to the page of a payment gateway. */
+export interface OnlinePayment {
+  payment: {
+    id: string;
+    paymentId: string;
+    bookingId: string;
+    way: PaymentMethod;
+    amount: number;
+    status: (typeof ONLINE_PAYMENT_STATUSES)[number];
+    expiresAt: string;
+    paidAt: string | null;
+    cardEnding: string | null;
+    receiptNumber: string | null;
+    /** The money came too late or twice, so it has to go back. */
+    needsReview: boolean;
+  };
+  teacher: PersonOption;
+  parent: PersonOption;
+  student: PersonOption;
+  gateway: PaymentGatewayType | null;
+}
+
+/** Where a teacher gets the money that parents pay online. */
+export interface PayoutAccount {
+  teacher: PersonOption;
+  account: {
+    kind: 'WALLET' | 'BANK';
+    ending: string;
+    holderName: string;
+    status: (typeof PAYOUT_STATUSES)[number];
+    rejectReason: string | null;
+    sentAt: string;
+    checkedAt: string | null;
+  };
+  /** The number that the payment gateway gave to the teacher. */
+  merchantId: string | null;
+}
+
+export interface PayoutAccountDetails extends PayoutAccount {
+  phone: string | null;
+  /** Null when it cannot be read any more. */
+  number: string | null;
 }
 
 export interface BookingDetails {

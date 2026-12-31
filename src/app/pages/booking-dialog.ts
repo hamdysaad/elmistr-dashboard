@@ -38,6 +38,7 @@ import { TextKeyPipe } from '../core/text-key.pipe';
             <div><dt>{{ i18n.t('dates') }}</dt><dd>@if (booking.firstDate && booking.lastDate) { {{ i18n.day(booking.firstDate) }} – {{ i18n.day(booking.lastDate) }} } @else { – }</dd></div>
             <div><dt>{{ i18n.t('askedOn') }}</dt><dd>{{ i18n.dateTime(booking.createdAt) }}</dd></div>
             @if (booking.status === 'WAITING' || booking.status === 'OFFERED') { <div><dt>{{ i18n.t('answerUntil') }}</dt><dd>{{ i18n.dateTime(booking.answerBy) }}</dd></div> }
+            <div><dt>{{ i18n.t('paysWith') }}</dt><dd>{{ i18n.t('method.' + booking.payWith | textKey) }}@if (booking.payBy) { <div class="small text-secondary">{{ i18n.t('payUntil') }} {{ i18n.dateTime(booking.payBy) }}</div> }</dd></div>
             @if (booking.note) { <div><dt>{{ i18n.t('noteOfParent') }}</dt><dd><bdi>{{ booking.note }}</bdi></dd></div> }
             @if (booking.declineReason) { <div><dt>{{ i18n.t('reason') }}</dt><dd>{{ i18n.t('decline.' + booking.declineReason | textKey) }}@if (booking.message) { <div class="small text-secondary"><bdi>{{ booking.message }}</bdi></div> }</dd></div> }
           </dl>
@@ -48,7 +49,7 @@ import { TextKeyPipe } from '../core/text-key.pipe';
                 <div>
                   <div class="fw-medium">{{ i18n.number(it.amount) }} {{ i18n.t('egp') }}</div>
                   <div class="small text-secondary">{{ i18n.t('sessions') }}: {{ it.sessions }}@if (it.missed) { − {{ it.missed }} {{ i18n.t('missedBefore') }} } · {{ i18n.t('due') }} {{ i18n.day(it.dueDate) }}</div>
-                  @if (it.paidAt) { <div class="small text-secondary">{{ i18n.t('method.' + it.method | textKey) }} · {{ i18n.dateTime(it.paidAt) }}@if (it.markedBy; as by) { · {{ i18n.t('markedBy') }} <bdi>{{ by.fullName }}</bdi> }</div> }
+                  @if (it.paidAt) { <div class="small text-secondary">{{ i18n.t('method.' + it.method | textKey) }} · {{ i18n.dateTime(it.paidAt) }}@if (it.markedBy; as by) { · {{ i18n.t('markedBy') }} <bdi>{{ by.fullName }}</bdi> }@if (it.online; as online) { · {{ i18n.t('method.' + online.way | textKey) }}@if (online.cardEnding) {&ngsp;<bdi>{{ online.cardEnding }}</bdi> }@if (online.receiptNumber) { · {{ i18n.t('receipt') }} <bdi>{{ online.receiptNumber }}</bdi> } }</div> }
                 </div>
                 <span class="status" [attr.data-status]="it.status">{{ i18n.t('payment.' + it.status | textKey) }}</span>
               </li>

@@ -22,7 +22,9 @@ import { MyStudentPage } from './my-student';
 import { MyTeacherPage } from './my-teacher';
 import { OtpSettingsPage } from './otp-settings';
 import { PaymentSettingsPage } from './payment-settings';
+import { OnlinePaymentsPage } from './online-payments';
 import { PaymentsPage } from './payments';
+import { PayoutAccountsPage } from './payout-accounts';
 import { PlanSettingsPage } from './plan-settings';
 import { RolesPage } from './roles';
 import { SessionsPage } from './sessions';
@@ -74,6 +76,8 @@ describe('Management pages', () => {
             { path: 'deleted', component: DeletedPage },
             { path: 'bookings', component: BookingsPage },
             { path: 'payments', component: PaymentsPage },
+            { path: 'online-payments', component: OnlinePaymentsPage },
+            { path: 'payout-accounts', component: PayoutAccountsPage },
             { path: 'subscriptions', component: SubscriptionsPage },
             { path: 'settings/otp', component: OtpSettingsPage },
             { path: 'settings/payments', component: PaymentSettingsPage },
@@ -1092,11 +1096,11 @@ describe('Management pages', () => {
   const booking = {
     id: 'b1', status: 'CONFIRMED', teacher: { id: 't1', fullName: 'Hala Mostafa' }, parent: { id: 'p1', fullName: 'Nadia Kamel' }, student: { id: 'c1', kind: 'CHILD', fullName: 'Ziad Hassan', grade: 'PREP_3' },
     group: { id: 'g1', name: 'Prep 3 A' }, place: 'CENTER', slots: [], length: 'TERM', sessions: 32, price: 150, total: 4800, note: null, createdAt: '2026-12-01T10:00:00Z', answerBy: '2026-12-02T10:00:00Z',
-    declineReason: null, message: null, firstDate: '2026-12-05', lastDate: '2027-03-23', paid: 1200, notPaid: 3450, late: true,
+    declineReason: null, message: null, firstDate: '2026-12-05', lastDate: '2027-03-23', paid: 1200, notPaid: 3450, late: true, payWith: 'ONLINE', payBy: null,
   };
   const payment = {
     id: 'y1', bookingId: 'b1', teacher: booking.teacher, parent: booking.parent, student: booking.student, group: booking.group, number: 2, sessions: 8, missed: 1, price: 150, amount: 1050,
-    firstDate: '2027-01-02', lastDate: '2027-01-26', dueDate: '2027-01-01', status: 'PAID', method: 'CASH', paidAt: '2027-01-01T10:00:00Z', markedBy: booking.teacher,
+    firstDate: '2027-01-02', lastDate: '2027-01-26', dueDate: '2027-01-01', status: 'PAID', method: 'CASH', paidAt: '2027-01-01T10:00:00Z', markedBy: booking.teacher, online: null,
   };
   const refund = { id: 'r1', bookingId: 'b1', teacher: booking.teacher, parent: booking.parent, student: booking.student, sessions: 3, amount: 450, status: 'NOT_RECEIVED', method: 'CASH', createdAt: '2027-01-05T10:00:00Z', refundedAt: '2027-01-06T10:00:00Z' };
   const page = (...items: object[]) => ({ items, page: 0, size: 10, totalItems: items.length, totalPages: 1 });
@@ -1148,5 +1152,40 @@ describe('Management pages', () => {
     manage.click();
     harness.detectChanges();
     server.expectOne('/api/users/t1/plan');
+  });
+
+  it('shows online money that must go back, and marks it', async () => {
+    const row = { payment: { id: 'o1', paymentId: 'y1', bookingId: 'b1', way: 'CARD', amount: 1050, status: 'PAID', expiresAt: '2027-01-01T11:00:00Z', paidAt: '2027-01-01T10:00:00Z', cardEnding: '2346', receiptNumber: '9912', needsReview: true }, teacher: booking.teacher, parent: booking.parent, student: booking.student, gateway: 'PAYMOB' };
+    signInAs('BOOKING_READ', 'BOOKING_UPDATE');
+    await harness.navigateByUrl('/online-payments?needsReview=true');
+    expect((await flush('/api/online-payments', page(row))).get('needsReview')).toBe('true');
+    for (const shown of ['Ziad Hassan', '1,050 EGP', 'Bank card 2346', '9912', 'Must go back']) expect(shownText()).toContain(shown);
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('td .btn-outline-secondary')!.click();
+    server.expectOne((it) => it.method === 'PUT' && it.url === '/api/online-payments/o1/reviewed').flush(ok(null));
+    await settle();
+    server.expectOne((it) => it.url === '/api/online-payments');
+  });
+
+  it('approves the payout account of a teacher with a merchant number', async () => {
+    const row = { teacher: booking.teacher, account: { kind: 'WALLET', ending: '5678', holderName: 'Hala Mostafa Ali', status: 'CHECKING', rejectReason: null, sentAt: '2027-01-01T10:00:00Z', checkedAt: null }, merchantId: null };
+    signInAs('PAYOUT_ACCOUNT_READ');
+    await harness.navigateByUrl('/payout-accounts?status=CHECKING');
+    expect((await flush('/api/payout-accounts', page(row))).get('status')).toBe('CHECKING');
+    expect(shownText()).toContain('Mobile wallet, ends with 5678');
+    // Only looking.
+    expect(harness.routeNativeElement!.querySelector('tbody button')).toBeNull();
+    signInAs('PAYOUT_ACCOUNT_READ', 'PAYOUT_ACCOUNT_UPDATE');
+    harness.detectChanges();
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('tbody button')!.click();
+    harness.detectChanges();
+    await flush('/api/payout-accounts/t1', { ...row, phone: '+201012345678', number: '+201012345678' });
+    expect(shownText()).toContain('+201012345678');
+    const input = harness.routeNativeElement!.querySelector<HTMLInputElement>('#merchant-id')!;
+    input.value = '5501';
+    input.dispatchEvent(new Event('input'));
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('dialog .btn-primary')!.click();
+    await settle();
+    const saved = server.expectOne('/api/payout-accounts/t1/check');
+    expect(saved.request.body).toEqual({ approved: true, merchantId: '5501', reason: null });
   });
 });

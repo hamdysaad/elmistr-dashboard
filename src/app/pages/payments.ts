@@ -35,6 +35,7 @@ import { BookingDialog } from './booking-dialog';
         <div class="status-tabs" role="group" [attr.aria-label]="i18n.t('payments')">
           <button [class.active]="!refunds()" [attr.aria-pressed]="!refunds()" (click)="filter({ view: null, status: null })">{{ i18n.t('payments') }}</button>
           <button [class.active]="refunds()" [attr.aria-pressed]="refunds()" (click)="filter({ view: 'refunds', status: null, from: null, to: null })">{{ i18n.t('refunds') }}</button>
+          <button routerLink="/online-payments" [queryParams]="{ teacher: teacher(), parent: parent() }">{{ i18n.t('onlinePayments') }}</button>
         </div>
         <select class="form-select role-filter" (change)="filter({ status: selected($event) })" [attr.aria-label]="i18n.t('status')">
           <option value="" [selected]="!status()">{{ i18n.t('allStatuses') }}</option>
@@ -88,7 +89,7 @@ import { BookingDialog } from './booking-dialog';
                     <td [attr.data-label]="i18n.t('dates')">
                       @if (payment(it); as paid) {
                         {{ i18n.t('due') }} {{ i18n.day(paid.dueDate) }}
-                        @if (paid.paidAt) { <div class="small text-secondary">{{ i18n.t('method.' + paid.method | textKey) }} · {{ i18n.date(paid.paidAt) }}@if (paid.markedBy; as by) { · {{ i18n.t('markedBy') }} <bdi>{{ by.fullName }}</bdi> }</div> }
+                        @if (paid.paidAt) { <div class="small text-secondary">{{ i18n.t('method.' + paid.method | textKey) }} · {{ i18n.date(paid.paidAt) }}@if (paid.markedBy; as by) { · {{ i18n.t('markedBy') }} <bdi>{{ by.fullName }}</bdi> }@if (paid.online; as online) { · {{ i18n.t('method.' + online.way | textKey) }} }</div> }
                       } @else if (refund(it); as back) {
                         {{ i18n.date(back.createdAt) }}
                         @if (back.refundedAt && back.method) { <div class="small text-secondary">{{ i18n.t('method.' + back.method | textKey) }} · {{ i18n.date(back.refundedAt) }}</div> }
