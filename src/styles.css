@@ -232,3 +232,20 @@ aside :focus-visible, .status-tabs :focus-visible { outline: 2px solid var(--ora
 .slot-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0.5rem; margin: 0.75rem 0 0.5rem; padding: 0; list-style: none; }
 .slot-list li { display: flex; align-items: center; gap: 0.25rem; padding: 0.5rem 0.75rem; border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius-sm); }
 .slot-list li.free { border-style: dashed; border-color: var(--blue); }
+
+/* The map stays in sight next to the list, which scrolls. */
+.teachers-map { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; height: max(28rem, calc(100dvh - 17rem)); }
+.teachers-map .map { position: relative; z-index: 0; overflow: hidden; border-end-start-radius: var(--bs-border-radius); }
+.teachers-map .google { height: 100%; }
+.teachers-map .map > :not(.google) { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; background: #fff; }
+.map-list { overflow-y: auto; border-inline-start: 1px solid var(--bs-border-color); }
+.map-pin { position: absolute; width: 2.1rem; height: 2.1rem; padding: 0; translate: -50% -50%; display: grid; place-items: center; border: 2px solid #fff; border-radius: 50%; background: var(--orange); color: #111222; font-size: 1rem; box-shadow: 0 1px 4px rgb(17 18 34 / 45%); }
+.map-pin.at-center { background: var(--blue); color: #fff; }
+.map-pin.chosen { z-index: 1; outline: 3px solid #111222; }
+.map-pin:focus-visible { outline: 3px solid var(--blue-dark); outline-offset: 2px; }
+.map-pin span { position: absolute; inset-block-start: -0.55rem; inset-inline-end: -0.6rem; min-width: 1.3rem; padding: 0 0.3rem; border-radius: 1rem; background: #111222; color: #fff; font-size: 0.75rem; line-height: 1.3rem; text-align: center; }
+@media (max-width: 991.98px) {
+  .teachers-map { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .teachers-map .map { height: 55dvh; }
+  .map-list { border-inline-start: 0; }
+}

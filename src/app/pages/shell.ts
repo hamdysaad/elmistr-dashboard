@@ -32,6 +32,7 @@ const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permiss
             @if (auth.can('USER_READ')) {
               <a routerLink="/users" [class.active]="section() === 'users'" [attr.aria-current]="section() === 'users' ? 'page' : null"><i class="bi bi-people" aria-hidden="true"></i>{{ i18n.t('users') }}</a>
               <a routerLink="/users" [queryParams]="{ awaiting: true, sort: 'reviewRequestedAt' }" [class.active]="section() === 'pending'" [attr.aria-current]="section() === 'pending' ? 'page' : null"><i class="bi bi-person-check" aria-hidden="true"></i>{{ i18n.t('teachersToReview') }}</a>
+              <a routerLink="/teachers-map" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ i18n.t('teachersMap') }}</a>
             }
             @if (auth.can('CHILD_READ')) {
               <a routerLink="/children" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-backpack2" aria-hidden="true"></i>{{ i18n.t('children') }}</a>

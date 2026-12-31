@@ -6,6 +6,7 @@ import { Router, provideRouter, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Auth } from '../core/auth';
 import { changesInterceptor } from '../core/changes';
+import { GoogleMaps, Maps } from '../core/google-maps';
 import { I18n } from '../core/i18n';
 import { visiblePages } from '../core/pager';
 import { BaseResponse, Permission, User } from '../core/models';
@@ -31,6 +32,7 @@ import { SessionsPage } from './sessions';
 import { Shell } from './shell';
 import { StorePurchasesPage } from './store-purchases';
 import { SubscriptionsPage } from './subscriptions';
+import { TeachersMapPage } from './teachers-map';
 import { UserPage } from './user';
 import { UsersPage } from './users';
 
@@ -67,6 +69,7 @@ describe('Management pages', () => {
             { path: 'centers/:id', component: CenterPage },
             { path: 'users/:id', component: UserPage },
             { path: 'groups', component: GroupsPage },
+            { path: 'teachers-map', component: TeachersMapPage },
             { path: 'my-groups', component: GroupsPage, data: { atMyCenter: true } },
             { path: 'sessions', component: SessionsPage },
             { path: 'my-sessions', component: SessionsPage, data: { atMyCenter: true } },
@@ -1258,5 +1261,88 @@ describe('Management pages', () => {
     const shown = card.textContent!.replace(/\s+/g, ' ');
     for (const text of ['Omar Admin', 'Received in cash: 149 EGP · 31 Dec 2026']) expect(shown).toContain(text);
     expect([...card.querySelectorAll('section button')].map((it) => it.textContent!.trim())).toEqual(['End the plan', 'Give a plan']);
+  });
+
+  it('shows teachers on the map, with one marker for those at the same center', async () => {
+    const nile = { id: 'c1', name: 'Nile <b>Center</b>' };
+    const at = (place: string, lat: number, more: object = {}) => ({ place, center: null, lat, lng: 31.2, maxDistanceKm: null, ...more });
+    const person = (id: string, fullName: string, places: object[], more: object = {}) => ({ id, fullName, status: 'ACTIVE', takingNewStudents: true, subjects: ['MATH'], places, ...more });
+    const all = [
+      person('t1', 'Hala Mostafa', [at('CENTER', 30.03, { center: nile }), at('STUDENT_HOME', 30.04, { maxDistanceKm: 10 })]),
+      person('t2', 'Nour Samir', [at('CENTER', 30.03, { center: nile })], { takingNewStudents: false }),
+      person('t3', 'Dina Rashad', [], { status: 'SUSPENDED' }),
+    ];
+    const page = () => harness.routeNativeElement!;
+    const names = () => [...page().querySelectorAll('.map-list a')].map((it) => it.textContent!.trim());
+    const pins = () => [...page().querySelectorAll<HTMLElement>('.map-pin')];
+    // Stands in for Google: it puts what is laid over the map on the page, and nothing else.
+    const circles: unknown[] = [];
+    class OverlayView {
+      static preventMapHitsAndGesturesFrom() {}
+      onAdd() {}
+      draw() {}
+      onRemove() {}
+      getPanes = () => ({ overlayMouseTarget: document.querySelector('.google')! });
+      getProjection = () => ({ fromLatLngToDivPixel: () => ({ x: 1, y: 2 }) });
+      setMap(map: unknown) {
+        if (map) { this.onAdd(); this.draw(); } else this.onRemove();
+      }
+    }
+    const maps = {
+      OverlayView,
+      Map: class { fitBounds() {} setCenter() {} setZoom() {} getZoom = () => 10; },
+      LatLng: class {},
+      LatLngBounds: class { extend() {} },
+      Circle: class { constructor(options: { radius: number }) { circles.push(options.radius); } setMap() {} },
+      event: { addListenerOnce() {} },
+    };
+    const google = TestBed.inject(GoogleMaps);
+    const load = vi.spyOn(google, 'load').mockResolvedValue(maps as unknown as Maps);
+    await harness.navigateByUrl('/teachers-map?status=ACTIVE&subject=MATH&q=a');
+    server.expectOne('/api/teacher-locations/map-settings').flush(ok({ googleMapsKey: 'test-key' }));
+    const request = server.expectOne((it) => it.url === '/api/teacher-locations');
+    expect(request.request.params.toString()).toBe('search=a&status=ACTIVE&subject=MATH');
+    request.flush(ok(all));
+    await settle();
+    harness.detectChanges();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(pins()).toHaveLength(2);
+    });
+    expect(names()).toEqual(['Hala Mostafa', 'Nour Samir', 'Dina Rashad']);
+    for (const shown of ['Teachers: 3', 'Not on the map: 1', 'No location yet', 'Not taking new students', 'Up to 10 km']) expect(text()!.replace(/\s+/g, ' ').toLowerCase()).toContain(shown.toLowerCase());
+    expect(pins().map((it) => [it.title, it.textContent])).toEqual([['Nile <b>Center</b> (Teachers: 2)', '2'], ['Hala Mostafa (Teachers: 1)', '']]);
+
+    pins()[0].click();
+    harness.detectChanges();
+    expect(names()).toEqual(['Hala Mostafa', 'Nour Samir']);
+    expect(pins()[0].classList).toContain('chosen');
+    expect(circles).toEqual([]);
+    pins()[1].click();
+    harness.detectChanges();
+    expect(circles).toEqual([10_000]);
+    [...page().querySelectorAll<HTMLButtonElement>('.map-list button')].find((it) => it.textContent!.includes('Show all'))!.click();
+    harness.detectChanges();
+    expect(names()).toHaveLength(3);
+
+    // Only on this page: nothing is asked again.
+    await harness.navigateByUrl('/teachers-map?status=ACTIVE&subject=MATH&q=a&place=STUDENT_HOME');
+    harness.detectChanges();
+    expect(names()).toEqual(['Hala Mostafa']);
+    expect(pins()).toHaveLength(1);
+    server.expectNone((it) => it.url === '/api/teacher-locations');
+    expect(load).toHaveBeenCalledExactlyOnceWith('test-key', 'en');
+  });
+
+  it('lists teachers without a map while there is no key', async () => {
+    const load = vi.spyOn(TestBed.inject(GoogleMaps), 'load');
+    await harness.navigateByUrl('/teachers-map');
+    server.expectOne('/api/teacher-locations').flush(ok([{ id: 't1', fullName: 'Hala Mostafa', status: 'ACTIVE', takingNewStudents: true, subjects: [], places: [] }]));
+    server.expectOne('/api/teacher-locations/map-settings').flush(ok({ googleMapsKey: null }));
+    await settle();
+    harness.detectChanges();
+    expect(text()).toContain('GOOGLE_MAPS_API_KEY');
+    expect(text()).toContain('Hala Mostafa');
+    expect(load).not.toHaveBeenCalled();
   });
 });

@@ -102,6 +102,16 @@ export interface PlacesAndPrices {
   prices: { grade: string; place: Place; oneSession: number; severalSessions: number; term: number; fullYear: number }[];
 }
 
+/** On the map. Without `places` the teacher has no location yet. */
+export interface TeacherLocation {
+  id: string;
+  fullName: string;
+  status: UserStatus;
+  takingNewStudents: boolean;
+  subjects: string[];
+  places: { place: Place; center: { id: string; name: string } | null; lat: number; lng: number; maxDistanceKm: number | null }[];
+}
+
 /** Whose seasons a page shows. `TEACHER_AT_MY_CENTER` is only for reading, what a teacher of my center has there. */
 export type SeasonOwner = { kind: 'MY_CENTER' } | { kind: 'CENTER' | 'TEACHER' | 'TEACHER_AT_MY_CENTER'; id: string };
 

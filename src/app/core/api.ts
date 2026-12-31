@@ -9,7 +9,7 @@ import {
   GroupOverview, GroupStudent, ListFilter, Memberships, Money, MoneyFilter, OnlinePayment, OtpChannel, Page, Payment, PaymentGateway, PaymentSettings, PayoutAccount, PayoutAccountDetails, Permission,
   PlacesAndPrices, Plan, PlanCode, PlanPeriod, PlanSettings, Refund, Role, RoleName,
   SaveGroup, SaveSlot, Season, SeasonDetails, SeasonOverview, SeasonOwner, SeasonSlot, SessionDetails, SessionFilter, SessionOverview,
-  StoreAccount, StorePurchase, StoreSettings, StoreType, Student, StudyGroup, Subscription, TeacherFile, TeacherOption, TeacherPlanDetails, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry,
+  StoreAccount, StorePurchase, StoreSettings, StoreType, Student, StudyGroup, Subscription, TeacherFile, TeacherLocation, TeacherOption, TeacherPlanDetails, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry,
   UpdateCenter, UpdateUser, User, UserFilter, UserStatus,
 } from './models';
 
@@ -133,6 +133,15 @@ export class Api {
   }
 
   /** Those of all teachers. For a center account, only those that meet there. The same goes for the one below. */
+  mapSettings(): Observable<{ googleMapsKey: string | null }> {
+    return this.get<{ googleMapsKey: string | null }>('/api/teacher-locations/map-settings');
+  }
+
+  /** All that match, because a map has no pages. */
+  teacherLocations(filter: { search: string; status: string; subject: string; grade: string }): Observable<TeacherLocation[]> {
+    return this.get<TeacherLocation[]>('/api/teacher-locations', { params: Object.fromEntries(Object.entries(filter).filter(([, value]) => value)) });
+  }
+
   allGroups(filter: GroupFilter, atMyCenter: boolean): Observable<Page<GroupOverview>> {
     return this.get<Page<GroupOverview>>(`${atMyCenter ? centerUrl(null) : '/api'}/groups`, { params: listParams(filter) });
   }

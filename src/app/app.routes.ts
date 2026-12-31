@@ -15,6 +15,7 @@ export const routes: Routes = [
     children: [
       { path: 'users', canActivate: [requires('USER_READ')], loadComponent: () => import('./pages/users').then((m) => m.UsersPage) },
       { path: 'users/:id', canActivate: [requires('USER_READ')], loadComponent: () => import('./pages/user').then((m) => m.UserPage) },
+      { path: 'teachers-map', canActivate: [requires('USER_READ')], loadComponent: () => import('./pages/teachers-map').then((m) => m.TeachersMapPage) },
       { path: 'children', canActivate: [requires('CHILD_READ')], loadComponent: () => import('./pages/children').then((m) => m.ChildrenPage) },
       { path: 'children/:id', canActivate: [requires('CHILD_READ')], loadComponent: () => import('./pages/child').then((m) => m.ChildPage) },
       { path: 'centers', canActivate: [requires('CENTER_READ')], loadComponent: () => import('./pages/centers').then((m) => m.CentersPage) },
