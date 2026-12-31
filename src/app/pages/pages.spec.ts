@@ -9,6 +9,7 @@ import { changesInterceptor } from '../core/changes';
 import { I18n } from '../core/i18n';
 import { visiblePages } from '../core/pager';
 import { BaseResponse, Permission, User } from '../core/models';
+import { BookingsPage } from './bookings';
 import { CatalogPage } from './catalog';
 import { CentersPage } from './centers';
 import { CenterPage } from './center';
@@ -20,9 +21,13 @@ import { MySeasonsPage } from './my-seasons';
 import { MyStudentPage } from './my-student';
 import { MyTeacherPage } from './my-teacher';
 import { OtpSettingsPage } from './otp-settings';
+import { PaymentSettingsPage } from './payment-settings';
+import { PaymentsPage } from './payments';
+import { PlanSettingsPage } from './plan-settings';
 import { RolesPage } from './roles';
 import { SessionsPage } from './sessions';
 import { Shell } from './shell';
+import { SubscriptionsPage } from './subscriptions';
 import { UserPage } from './user';
 import { UsersPage } from './users';
 
@@ -67,7 +72,12 @@ describe('Management pages', () => {
             { path: 'my-students/:kind/:id', component: MyStudentPage },
             { path: 'children/:id', component: ChildPage },
             { path: 'deleted', component: DeletedPage },
+            { path: 'bookings', component: BookingsPage },
+            { path: 'payments', component: PaymentsPage },
+            { path: 'subscriptions', component: SubscriptionsPage },
             { path: 'settings/otp', component: OtpSettingsPage },
+            { path: 'settings/payments', component: PaymentSettingsPage },
+            { path: 'settings/plans', component: PlanSettingsPage },
             { path: 'forgot', component: ForgotPasswordPage },
             { path: 'shell', component: Shell, children: [] },
             { path: 'roles', component: RolesPage, canDeactivate: [(page: RolesPage) => page.mayLeave()] },
@@ -994,5 +1004,149 @@ describe('Management pages', () => {
     expect(await actions('SUBJECT_READ', 'GRADE_UPDATE')).toEqual(['fixed']);
     expect(await actions('SUBJECT_READ', 'SUBJECT_DELETE')).toEqual(['Delete', 'fixed']);
     expect(await actions('SUBJECT_READ', 'SUBJECT_CREATE', 'SUBJECT_UPDATE')).toEqual(['Add subject', 'Edit', 'switch']);
+  });
+
+  function signInAs(...permissions: Permission[]): void {
+    TestBed.inject(Auth).user.set({ id: '01a2c40f-0000-7000-8000-000000000001', roles: ['ADMIN'], permissions } as unknown as User);
+    // jsdom has no dialogs.
+    HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function () { this.open = false; };
+  }
+
+  it('asks before the limits of the plans count, and only then turns them on', async () => {
+    const plans = [
+      { code: 'FREE', maxStudents: 20, monthlyPrice: 0, seasonPrice: 0 }, { code: 'START', maxStudents: 60, monthlyPrice: 149, seasonPrice: 1190 },
+      { code: 'MAX', maxStudents: null, monthlyPrice: 799, seasonPrice: 6390 },
+    ];
+    signInAs('PLAN_READ', 'PLAN_UPDATE');
+    await harness.navigateByUrl('/settings/plans');
+    await reply('/api/plans', { limitsOn: false, plans });
+    expect(text()).toContain('No limit');
+    const page = harness.routeNativeElement!;
+    page.querySelector<HTMLInputElement>('#limits')!.click();
+    harness.detectChanges();
+    server.expectNone('/api/plans/limits');
+    expect(page.querySelector<HTMLInputElement>('#limits')!.checked).toBe(false);
+    page.querySelectorAll('dialog')[1].querySelector<HTMLButtonElement>('.btn-primary')!.click();
+    const request = server.expectOne('/api/plans/limits');
+    expect(request.request.body).toEqual({ active: true });
+    request.flush(ok({ limitsOn: true, plans }));
+    await settle();
+    harness.detectChanges();
+    expect(page.querySelector<HTMLInputElement>('#limits')!.checked).toBe(true);
+
+    page.querySelectorAll<HTMLButtonElement>('tbody button')[1].click();
+    harness.detectChanges();
+    page.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    const change = server.expectOne('/api/plans/START');
+    expect(change.request.body).toEqual({ maxStudents: 60, monthlyPrice: 149, seasonPrice: 1190 });
+    change.flush(ok({ limitsOn: true, plans }));
+  });
+
+  it('sets up a payment gateway without showing its secrets', async () => {
+    const gateway = {
+      id: '01a2c40f-0000-7000-8000-000000000031', type: 'PAYMOB', active: false, ready: true, testMode: true, methods: ['CARD'],
+      fields: [{ name: 'publicKey', secret: false, required: true }, { name: 'secretKey', secret: true, required: true }],
+      settings: { publicKey: 'egy_pk_test_1' }, lastUsedAt: null, lastFailedAt: null, lastError: null,
+    };
+    signInAs('PAYMENT_GATEWAY_READ', 'PAYMENT_GATEWAY_UPDATE');
+    await harness.navigateByUrl('/settings/payments');
+    await reply('/api/payment-gateways', { canReceive: false, gateways: [gateway] });
+    for (const shown of ['Paymob', 'Test', 'The server does not know its own address yet']) expect(text()).toContain(shown);
+    const page = harness.routeNativeElement!;
+    page.querySelector<HTMLButtonElement>('tbody button')!.click();
+    harness.detectChanges();
+    await settle();
+    harness.detectChanges();
+    const secret = page.querySelector<HTMLInputElement>('#gateway-secretKey')!;
+    expect([secret.type, secret.value]).toEqual(['password', '']);
+    page.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit'));
+    const saved = server.expectOne(`/api/payment-gateways/${gateway.id}`);
+    expect(saved.request.body).toEqual({ settings: { publicKey: 'egy_pk_test_1', secretKey: '' } });
+    saved.flush(ok(gateway));
+  });
+
+  it('shows the plan of a teacher, and lets only those who may give one', async () => {
+    const plan = { code: 'START', maxStudents: 60, monthlyPrice: 149, seasonPrice: 1190 };
+    const current = { limitsOn: true, plan, period: 'SEASON', startDate: '2026-12-01', endDate: '2027-06-30', studentCount: 50, studentsLeft: 10, mustChooseGroups: false,
+      ended: { plan: 'PLUS', endDate: '2027-06-20', renewUntil: '2027-06-27' },
+      groups: [{ id: '1', name: 'Prep 3 A', studentCount: 5, status: 'OPEN', paidUntil: null }, { id: '2', name: 'Prep 3 B', studentCount: 5, status: 'FINISHING', paidUntil: '2027-06-15' }, { id: '3', name: 'Prep 1', studentCount: 5, status: 'READ_ONLY', paidUntil: null }] };
+    const url = '/api/users/01a2c40f-0000-7000-8000-000000000007/plan';
+    const show = async (...permissions: Permission[]) => {
+      await openTeacher('USER_READ', 'PLAN_READ', ...permissions);
+      server.expectOne(url).flush(ok({ current, history: [] }));
+      await settle();
+      harness.detectChanges();
+      const card = harness.routeNativeElement!.querySelector('app-plan-card')!;
+      expect(card.textContent).toContain('50 of 60');
+      expect(card.textContent).toContain('until 30 Jun 2027');
+      for (const shown of ['Plus: ended on 20 Jun 2027', 'renew until 27 Jun 2027', 'paid sessions: Prep 3 B (until 15 Jun 2027)', 'only be read: Prep 1']) expect(card.textContent!.replace(/\s+/g, ' ')).toContain(shown);
+      return [...card.querySelectorAll('section button')].map((it) => it.textContent!.trim());
+    };
+    expect(await show()).toEqual([]);
+    await harness.navigateByUrl('/shell');
+    server.match(() => true);
+    expect(await show('PLAN_UPDATE')).toEqual(['End the plan', 'Give a plan']);
+  });
+
+  const booking = {
+    id: 'b1', status: 'CONFIRMED', teacher: { id: 't1', fullName: 'Hala Mostafa' }, parent: { id: 'p1', fullName: 'Nadia Kamel' }, student: { id: 'c1', kind: 'CHILD', fullName: 'Ziad Hassan', grade: 'PREP_3' },
+    group: { id: 'g1', name: 'Prep 3 A' }, place: 'CENTER', slots: [], length: 'TERM', sessions: 32, price: 150, total: 4800, note: null, createdAt: '2026-12-01T10:00:00Z', answerBy: '2026-12-02T10:00:00Z',
+    declineReason: null, message: null, firstDate: '2026-12-05', lastDate: '2027-03-23', paid: 1200, notPaid: 3450, late: true,
+  };
+  const payment = {
+    id: 'y1', bookingId: 'b1', teacher: booking.teacher, parent: booking.parent, student: booking.student, group: booking.group, number: 2, sessions: 8, missed: 1, price: 150, amount: 1050,
+    firstDate: '2027-01-02', lastDate: '2027-01-26', dueDate: '2027-01-01', status: 'PAID', method: 'CASH', paidAt: '2027-01-01T10:00:00Z', markedBy: booking.teacher,
+  };
+  const refund = { id: 'r1', bookingId: 'b1', teacher: booking.teacher, parent: booking.parent, student: booking.student, sessions: 3, amount: 450, status: 'NOT_RECEIVED', method: 'CASH', createdAt: '2027-01-05T10:00:00Z', refundedAt: '2027-01-06T10:00:00Z' };
+  const page = (...items: object[]) => ({ items, page: 0, size: 10, totalItems: items.length, totalPages: 1 });
+  const money = { received: 1200, notPaid: 0, upcoming: 3450, toRefund: 450, refunded: 0 };
+  const flush = async (path: string, data: unknown) => {
+    const request = server.expectOne((it) => it.url === path);
+    request.flush(ok(data));
+    await settle();
+    harness.detectChanges();
+    return request.request.params;
+  };
+  const shownText = () => harness.routeNativeElement!.textContent!.replace(/\s+/g, ' ');
+
+  it('lists the bookings of all parents, and shows one with its payments and refunds', async () => {
+    signInAs('BOOKING_READ');
+    await harness.navigateByUrl('/bookings?status=CONFIRMED&teacher=t1');
+    await flush('/api/users/t1', { fullName: 'Hala Mostafa' });
+    const params = await flush('/api/bookings', page(booking));
+    expect([params.get('status'), params.get('teacherId'), params.has('userId')]).toEqual(['CONFIRMED', 't1', false]);
+    for (const shown of ['Only of the teacher Hala Mostafa', 'Ziad Hassan', 'Nadia Kamel', '4,800 EGP', '32 × 150', '1,200 EGP', 'Confirmed', 'Late']) expect(shownText()).toContain(shown);
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('tbody button')!.click();
+    harness.detectChanges();
+    await flush('/api/bookings/b1', { booking, payments: [payment], refunds: [refund], unusedSessions: 2 });
+    for (const shown of ['8 − 1 missed before', '1,050 EGP', 'marked by Hala Mostafa', '450 EGP', 'Not received', 'cannot be used any more: 2']) expect(shownText()).toContain(shown);
+  });
+
+  it('lists all payments, and refunds in the other tab', async () => {
+    signInAs('BOOKING_READ');
+    await harness.navigateByUrl('/payments?from=2027-01-01&status=PAID');
+    await flush('/api/payments/totals', money);
+    const params = await flush('/api/payments', page(payment));
+    expect([params.get('from'), params.get('status')]).toEqual(['2027-01-01', 'PAID']);
+    for (const shown of ['Received', '3,450 EGP', '1,050 EGP', 'Sessions: 7', 'due 1 Jan 2027'.replace('due', 'Due'), 'marked by Hala Mostafa']) expect(shownText()).toContain(shown);
+    harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('.status-tabs button')[1].click();
+    await settle();
+    harness.detectChanges();
+    expect((await flush('/api/refunds', page(refund))).has('status')).toBe(false);
+    expect(shownText()).toContain('450 EGP');
+  });
+
+  it('lists the plans of all teachers, and only those who may change them can manage one', async () => {
+    const row = { teacher: booking.teacher, plan: 'FREE', state: 'ENDED', period: null, startDate: null, endDate: null, price: null, ended: { plan: 'PLUS', period: 'MONTH', endDate: '2026-12-28', renewUntil: '2027-01-04' }, studentCount: 40, maxStudents: 10 };
+    signInAs('PLAN_READ', 'PLAN_UPDATE');
+    await harness.navigateByUrl('/subscriptions?state=ENDED');
+    expect((await flush('/api/subscriptions', page(row))).get('state')).toBe('ENDED');
+    for (const shown of ['Plus: 28 Dec 2026', 'renew until 4 Jan 2027', '40 of 10', 'Can renew']) expect(shownText()).toContain(shown);
+    const manage = harness.routeNativeElement!.querySelector<HTMLButtonElement>('tbody button')!;
+    expect(manage.textContent).toContain('Manage');
+    manage.click();
+    harness.detectChanges();
+    server.expectOne('/api/users/t1/plan');
   });
 });

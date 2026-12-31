@@ -30,10 +30,12 @@ export const PERMISSION_GROUPS = [
   { name: 'subjects', permissions: ['SUBJECT_READ', 'SUBJECT_CREATE', 'SUBJECT_UPDATE', 'SUBJECT_DELETE'] },
   { name: 'rolesAndPermissions', permissions: ['ROLE_READ', 'ROLE_UPDATE', 'AUDIT_READ', 'RECORD_RESTORE'] },
   { name: 'otp', permissions: ['CODE_PROVIDER_READ', 'CODE_PROVIDER_UPDATE'] },
+  { name: 'plansAndPayments', permissions: ['BOOKING_READ', 'PLAN_READ', 'PLAN_UPDATE', 'PAYMENT_GATEWAY_READ', 'PAYMENT_GATEWAY_UPDATE'] },
   {
     name: 'ownData',
     permissions: [
       'MY_CHILDREN_READ', 'MY_CHILDREN_CREATE', 'MY_CHILDREN_UPDATE', 'MY_CHILDREN_DELETE', 'MY_MEMBERSHIPS_READ',
+      'MY_BOOKINGS_READ', 'MY_BOOKINGS_UPDATE', 'MY_EARNINGS_READ', 'MY_EARNINGS_UPDATE',
       'MY_TEACHING_READ', 'MY_TEACHING_UPDATE', 'MY_DOCUMENTS_READ', 'MY_DOCUMENTS_UPDATE', 'MY_STUDENTS_READ',
       'MY_STUDENTS_UPDATE', 'MY_SEASONS_READ', 'MY_SEASONS_UPDATE',
       'MY_SESSIONS_READ', 'MY_SESSIONS_UPDATE', 'MY_CENTER_READ', 'MY_CENTER_UPDATE',
@@ -42,13 +44,13 @@ export const PERMISSION_GROUPS = [
 ] as const;
 export type Permission = (typeof PERMISSION_GROUPS)[number]['permissions'][number];
 
-/** Those about a person's own data do nothing for other roles, and only admins can be given those about codes. */
+/** Those about a person's own data do nothing for other roles, and only admins can be given those about codes and payment gateways. */
 export function appliesTo(permission: Permission, role: RoleName): boolean {
-  if (permission.startsWith('CODE_PROVIDER')) return role === 'SUPER_ADMIN' || role === 'ADMIN';
+  if (permission.startsWith('CODE_PROVIDER') || permission.startsWith('PAYMENT_GATEWAY')) return role === 'SUPER_ADMIN' || role === 'ADMIN';
   if (!permission.startsWith('MY_')) return true;
   if (permission === 'MY_STUDENTS_READ') return role === 'TEACHER' || role === 'CENTER';
   if (permission === 'MY_STUDENTS_UPDATE' || permission.startsWith('MY_CENTER')) return role === 'CENTER';
-  return role === (permission.startsWith('MY_CHILDREN') || permission === 'MY_MEMBERSHIPS_READ' ? 'USER' : 'TEACHER');
+  return role === (permission.startsWith('MY_CHILDREN') || permission.startsWith('MY_BOOKINGS') || permission === 'MY_MEMBERSHIPS_READ' ? 'USER' : 'TEACHER');
 }
 
 export interface User {
@@ -548,4 +550,188 @@ export interface CodeSettings {
   /** For development: every code is the same and nothing is sent. */
   fixedCode: boolean;
   channels: { channel: OtpChannel; active: boolean; usesServerSettings: boolean; providers: CodeProvider[] }[];
+}
+
+/** The plans of teachers, from the smallest to the biggest. */
+export const PLANS = ['FREE', 'START', 'PLUS', 'PRO', 'MAX'] as const;
+export type PlanCode = (typeof PLANS)[number];
+export type PlanPeriod = 'MONTH' | 'SEASON';
+
+/** Prices are in EGP. */
+export interface Plan {
+  code: PlanCode;
+  /** Null when there is no limit. */
+  maxStudents: number | null;
+  monthlyPrice: number;
+  seasonPrice: number;
+}
+
+export interface PlanSettings {
+  /** While it is false, every teacher can do everything, whatever their plan. */
+  limitsOn: boolean;
+  plans: Plan[];
+}
+
+export interface TeacherPlan {
+  limitsOn: boolean;
+  plan: Plan;
+  /** This and the two below are null on the free plan. */
+  period: PlanPeriod | null;
+  startDate: string | null;
+  endDate: string | null;
+  studentCount: number;
+  studentsLeft: number | null;
+  mustChooseGroups: boolean;
+  /** Only during the days to renew. Everything but adding students still works then. */
+  ended: { plan: PlanCode; endDate: string; renewUntil: string } | null;
+  /** Those that are `FINISHING` only have the sessions that are paid, until `paidUntil`. */
+  groups: { id: string; name: string; studentCount: number; status: 'OPEN' | 'FINISHING' | 'READ_ONLY'; paidUntil: string | null }[];
+}
+
+export interface TeacherPlanDetails {
+  current: TeacherPlan;
+  /** The latest first, also the current one. */
+  history: { id: string; plan: PlanCode; period: PlanPeriod; price: number; startDate: string; endDate: string; stoppedAt: string | null; givenBy: { id: string; fullName: string } | null }[];
+}
+
+export type PaymentMethod = 'CARD' | 'WALLET' | 'STORE';
+/** The companies that can take payments. */
+export const PAYMENT_GATEWAYS = ['PAYMOB'] as const;
+export type PaymentGatewayType = (typeof PAYMENT_GATEWAYS)[number];
+
+/** The server lists every gateway it knows, so none is added or deleted here. */
+export interface PaymentGateway {
+  id: string;
+  type: PaymentGatewayType;
+  active: boolean;
+  /** False while its details are missing. It cannot be turned on then. */
+  ready: boolean;
+  /** Its keys are for testing, so no real money is paid. */
+  testMode: boolean;
+  methods: PaymentMethod[];
+  fields: { name: string; secret: boolean; required: boolean }[];
+  /** Without the secrets. */
+  settings: Record<string, string>;
+  lastUsedAt: string | null;
+  lastFailedAt: string | null;
+  lastError: string | null;
+}
+
+export interface PaymentSettings {
+  /** False while the server does not know its own address, so nobody can pay. */
+  canReceive: boolean;
+  /** In the order in which they are tried. */
+  gateways: PaymentGateway[];
+}
+
+export const BOOKING_STATUSES = ['WAITING', 'OFFERED', 'ACCEPTED', 'CONFIRMED', 'FINISHED', 'ENDED', 'DECLINED', 'CANCELLED', 'NOT_ANSWERED', 'NOT_PAID'] as const;
+export const PAYMENT_STATUSES = ['DUE', 'LATE', 'PAID', 'NO_CHARGE', 'CANCELLED'] as const;
+export const REFUND_STATUSES = ['TO_REFUND', 'REFUNDED', 'NOT_RECEIVED'] as const;
+export const SUBSCRIPTION_STATES = ['ACTIVE', 'ENDING', 'ENDED', 'FREE'] as const;
+
+export interface PersonOption {
+  id: string;
+  fullName: string;
+}
+
+/** Amounts are in EGP. */
+export interface Booking {
+  id: string;
+  status: (typeof BOOKING_STATUSES)[number];
+  teacher: PersonOption;
+  /** Who pays: the same person as the student when that is a USER. */
+  parent: PersonOption;
+  student: PersonOption & { kind: Student['kind']; grade: string | null };
+  /** Null while the teacher has not chosen one. */
+  group: { id: string; name: string } | null;
+  place: TeachingGroup['place'];
+  slots: Slot[];
+  length: GroupStudent['paysFor'];
+  sessions: number;
+  price: number;
+  total: number;
+  note: string | null;
+  createdAt: string;
+  answerBy: string;
+  declineReason: string | null;
+  message: string | null;
+  firstDate: string | null;
+  lastDate: string | null;
+  paid: number;
+  notPaid: number;
+  late: boolean;
+}
+
+export interface Payment {
+  id: string;
+  bookingId: string;
+  teacher: PersonOption;
+  parent: PersonOption;
+  student: PersonOption;
+  group: { id: string; name: string } | null;
+  number: number;
+  sessions: number;
+  /** Taken off, because the student missed them before. */
+  missed: number;
+  amount: number;
+  firstDate: string;
+  lastDate: string;
+  dueDate: string;
+  status: (typeof PAYMENT_STATUSES)[number];
+  method: 'CASH';
+  paidAt: string | null;
+  markedBy: PersonOption | null;
+}
+
+export interface Refund {
+  id: string;
+  bookingId: string;
+  teacher: PersonOption;
+  parent: PersonOption;
+  student: PersonOption;
+  sessions: number;
+  amount: number;
+  status: (typeof REFUND_STATUSES)[number];
+  method: 'CASH' | 'TRANSFER' | null;
+  createdAt: string;
+  refundedAt: string | null;
+}
+
+export interface BookingDetails {
+  booking: Booking;
+  payments: Payment[];
+  refunds: Refund[];
+  unusedSessions: number;
+}
+
+export interface Money {
+  received: number;
+  notPaid: number;
+  upcoming: number;
+  toRefund: number;
+  refunded: number;
+}
+
+/** What is empty is left out. */
+export interface MoneyFilter {
+  search?: string;
+  teacherId?: string;
+  userId?: string;
+  status?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface Subscription {
+  teacher: PersonOption;
+  plan: PlanCode;
+  state: (typeof SUBSCRIPTION_STATES)[number];
+  period: PlanPeriod | null;
+  endDate: string | null;
+  price: number | null;
+  ended: { plan: PlanCode; endDate: string; renewUntil: string } | null;
+  studentCount: number;
+  maxStudents: number | null;
 }

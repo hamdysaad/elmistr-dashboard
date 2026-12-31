@@ -6,6 +6,8 @@ import type { RolesPage } from './pages/roles';
 export const routes: Routes = [
   { path: 'login', canActivate: [signedOut], loadComponent: () => import('./pages/login').then((m) => m.LoginPage) },
   { path: 'forgot-password', canActivate: [signedOut], loadComponent: () => import('./pages/forgot-password').then((m) => m.ForgotPasswordPage) },
+  // For everyone: where a payment gateway sends the browser of whoever paid.
+  { path: 'payment-done', loadComponent: () => import('./pages/payment-done').then((m) => m.PaymentDonePage) },
   {
     path: '',
     canActivate: [signedIn],
@@ -19,12 +21,17 @@ export const routes: Routes = [
       { path: 'centers/:id', canActivate: [requires('CENTER_READ')], loadComponent: () => import('./pages/center').then((m) => m.CenterPage) },
       { path: 'groups', canActivate: [requires('USER_READ')], loadComponent: () => import('./pages/groups').then((m) => m.GroupsPage) },
       { path: 'sessions', canActivate: [requires('USER_READ')], loadComponent: () => import('./pages/sessions').then((m) => m.SessionsPage) },
+      { path: 'bookings', canActivate: [requires('BOOKING_READ')], loadComponent: () => import('./pages/bookings').then((m) => m.BookingsPage) },
+      { path: 'payments', canActivate: [requires('BOOKING_READ')], loadComponent: () => import('./pages/payments').then((m) => m.PaymentsPage) },
+      { path: 'subscriptions', canActivate: [requires('PLAN_READ')], loadComponent: () => import('./pages/subscriptions').then((m) => m.SubscriptionsPage) },
       { path: 'grades', canActivate: [requires('GRADE_READ')], data: { kind: 'grades' }, loadComponent: () => import('./pages/catalog').then((m) => m.CatalogPage) },
       { path: 'subjects', canActivate: [requires('SUBJECT_READ')], data: { kind: 'subjects' }, loadComponent: () => import('./pages/catalog').then((m) => m.CatalogPage) },
       { path: 'roles', canActivate: [requires('ROLE_READ')], canDeactivate: [(page: RolesPage) => page.mayLeave()], loadComponent: () => import('./pages/roles').then((m) => m.RolesPage) },
       { path: 'deleted', canActivate: [requires('RECORD_RESTORE')], loadComponent: () => import('./pages/deleted').then((m) => m.DeletedPage) },
       { path: 'settings', pathMatch: 'full', redirectTo: 'settings/otp' },
       { path: 'settings/otp', canActivate: [requires('CODE_PROVIDER_READ')], loadComponent: () => import('./pages/otp-settings').then((m) => m.OtpSettingsPage) },
+      { path: 'settings/plans', canActivate: [requires('PLAN_READ')], loadComponent: () => import('./pages/plan-settings').then((m) => m.PlanSettingsPage) },
+      { path: 'settings/payments', canActivate: [requires('PAYMENT_GATEWAY_READ')], loadComponent: () => import('./pages/payment-settings').then((m) => m.PaymentSettingsPage) },
       { path: 'my-center', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-center').then((m) => m.MyCenterPage) },
       { path: 'my-seasons', canActivate: [requires('MY_CENTER_READ')], loadComponent: () => import('./pages/my-seasons').then((m) => m.MySeasonsPage) },
       { path: 'my-groups', canActivate: [requires('MY_CENTER_READ')], data: { atMyCenter: true }, loadComponent: () => import('./pages/groups').then((m) => m.GroupsPage) },

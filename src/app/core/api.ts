@@ -3,12 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { I18n } from './i18n';
 import {
-  AttendanceHistory, Audit, AuditedKind, AuditLogEntry, BaseResponse, CatalogEntry, CatalogFilter, CatalogKind,
+  AttendanceHistory, Audit, AuditedKind, AuditLogEntry, BaseResponse, Booking, BookingDetails, CatalogEntry, CatalogFilter, CatalogKind,
   CatalogOption, Center, CenterMedia, CenterOption, CenterStudent, CenterTeacher, Child, ChildDetails, ChildFilter,
   CodeProvider, CodeSettings, CreateCatalogEntry, CreateUser, DeletedKind, DeletedRecord, GroupDetails, GroupFilter,
-  GroupOverview, GroupStudent, ListFilter, Memberships, OtpChannel, Page, Permission, PlacesAndPrices, Role, RoleName,
+  GroupOverview, GroupStudent, ListFilter, Memberships, Money, MoneyFilter, OtpChannel, Page, Payment, PaymentGateway, PaymentSettings, Permission,
+  PlacesAndPrices, Plan, PlanCode, PlanPeriod, PlanSettings, Refund, Role, RoleName,
   SaveGroup, SaveSlot, Season, SeasonDetails, SeasonOverview, SeasonOwner, SeasonSlot, SessionDetails, SessionFilter, SessionOverview,
-  Student, StudyGroup, TeacherFile, TeacherOption, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry,
+  Student, StudyGroup, Subscription, TeacherFile, TeacherOption, TeacherPlanDetails, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry,
   UpdateCenter, UpdateUser, User, UserFilter, UserStatus,
 } from './models';
 
@@ -383,6 +384,74 @@ export class Api {
 
   orderCodeChannels(channels: OtpChannel[]): Observable<CodeSettings> {
     return this.put<CodeSettings>('/api/code-providers/channels', { channels });
+  }
+
+  planSettings(): Observable<PlanSettings> {
+    return this.get<PlanSettings>('/api/plans');
+  }
+
+  setPlanLimits(active: boolean): Observable<PlanSettings> {
+    return this.put<PlanSettings>('/api/plans/limits', { active });
+  }
+
+  updatePlan(plan: Plan): Observable<PlanSettings> {
+    const { code, ...changes } = plan;
+    return this.put<PlanSettings>(`/api/plans/${code}`, changes);
+  }
+
+  teacherPlan(teacherId: string): Observable<TeacherPlanDetails> {
+    return this.get<TeacherPlanDetails>(`/api/users/${teacherId}/plan`);
+  }
+
+  /** The plan they already have is made longer. */
+  givePlan(teacherId: string, plan: PlanCode, period: PlanPeriod): Observable<TeacherPlanDetails> {
+    return this.post<TeacherPlanDetails>(`/api/users/${teacherId}/plan`, { plan, period });
+  }
+
+  endPlan(teacherId: string): Observable<void> {
+    return this.delete<void>(`/api/users/${teacherId}/plan`);
+  }
+
+  subscriptions(filter: object): Observable<Page<Subscription>> {
+    return this.get<Page<Subscription>>('/api/subscriptions', { params: listParams(filter) });
+  }
+
+  bookings(filter: MoneyFilter): Observable<Page<Booking>> {
+    return this.get<Page<Booking>>('/api/bookings', { params: listParams(filter) });
+  }
+
+  booking(id: string): Observable<BookingDetails> {
+    return this.get<BookingDetails>(`/api/bookings/${id}`);
+  }
+
+  payments(filter: MoneyFilter): Observable<Page<Payment>> {
+    return this.get<Page<Payment>>('/api/payments', { params: listParams(filter) });
+  }
+
+  refunds(filter: MoneyFilter): Observable<Page<Refund>> {
+    return this.get<Page<Refund>>('/api/refunds', { params: listParams(filter) });
+  }
+
+  /** Of everyone, or of one teacher or parent. The dates only limit what was received and refunded. */
+  money(filter: Pick<MoneyFilter, 'teacherId' | 'userId' | 'from' | 'to'>): Observable<Money> {
+    return this.get<Money>('/api/payments/totals', { params: Object.fromEntries(Object.entries(filter).filter(([, value]) => value)) });
+  }
+
+  paymentSettings(): Observable<PaymentSettings> {
+    return this.get<PaymentSettings>('/api/payment-gateways');
+  }
+
+  /** An empty secret keeps the saved one. */
+  updatePaymentGateway(id: string, settings: Record<string, string>): Observable<PaymentGateway> {
+    return this.patch<PaymentGateway>(`/api/payment-gateways/${id}`, { settings });
+  }
+
+  setPaymentGatewayActive(id: string, active: boolean): Observable<PaymentGateway> {
+    return this.put<PaymentGateway>(`/api/payment-gateways/${id}/status`, { active });
+  }
+
+  orderPaymentGateways(gateways: string[]): Observable<PaymentSettings> {
+    return this.put<PaymentSettings>('/api/payment-gateways/order', { gateways });
   }
 
   updateMe(changes: UpdateUser): Observable<User> {

@@ -171,6 +171,9 @@
       </section>
     }
 
+    @if (user.roles.includes('TEACHER') && auth.can('BOOKING_READ')) { <app-money-card of="teacher" [id]="user.id" /> }
+    @if (user.roles.includes('USER') && auth.can('BOOKING_READ')) { <app-money-card of="parent" [id]="user.id" /> }
+    @if (user.roles.includes('TEACHER') && auth.can('PLAN_READ')) { <app-plan-card [teacherId]="user.id" [editable]="auth.canWith('PLAN_UPDATE', user)" /> }
     @if (user.roles.includes('TEACHER')) { <app-seasons-card [owner]="{ kind: 'TEACHER', id: user.id }" [grades]="grades()" [allowed]="auth.canWith('SEASON_UPDATE', user)" /> }
     @if (user.roles.includes('TEACHER')) { <app-sessions-card [teacherId]="user.id" /> }
 

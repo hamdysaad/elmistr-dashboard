@@ -10,6 +10,8 @@ import { Permission } from '../core/models';
 /** What the Settings menu contains. Each also needs a route. */
 const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permission }[] = [
   { name: 'otp', link: '/settings/otp', icon: 'bi-key', permission: 'CODE_PROVIDER_READ' },
+  { name: 'plans', link: '/settings/plans', icon: 'bi-layers', permission: 'PLAN_READ' },
+  { name: 'paymentGateways', link: '/settings/payments', icon: 'bi-credit-card', permission: 'PAYMENT_GATEWAY_READ' },
 ];
 
 @Component({
@@ -40,6 +42,13 @@ const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permiss
             @if (auth.can('USER_READ')) {
               <a routerLink="/groups" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-collection" aria-hidden="true"></i>{{ i18n.t('groups') }}</a>
               <a routerLink="/sessions" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-clock-history" aria-hidden="true"></i>{{ i18n.t('sessions') }}</a>
+            }
+            @if (auth.can('BOOKING_READ')) {
+              <a routerLink="/bookings" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-calendar-check" aria-hidden="true"></i>{{ i18n.t('bookings') }}</a>
+              <a routerLink="/payments" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-cash-coin" aria-hidden="true"></i>{{ i18n.t('payments') }}</a>
+            }
+            @if (auth.can('PLAN_READ')) {
+              <a routerLink="/subscriptions" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-stars" aria-hidden="true"></i>{{ i18n.t('subscriptions') }}</a>
             }
             @if (auth.can('GRADE_READ')) {
               <a routerLink="/grades" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-mortarboard" aria-hidden="true"></i>{{ i18n.t('grades') }}</a>

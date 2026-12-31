@@ -1,0 +1,86 @@
+<h1 class="h3 mb-1">{{ i18n.t('paymentGateways') }}</h1>
+<p class="text-secondary mb-4">{{ i18n.t('gatewaysHint') }}</p>
+
+@if (settings.value(); as shown) {
+  @if (!shown.canReceive) { <div class="alert alert-warning" role="status">{{ i18n.t('cannotReceive') }}</div> }
+  @if (!mayChange()) { <p class="text-secondary">{{ i18n.t('gatewaysReadOnly') }}</p> }
+  <section class="card mb-4">
+    <div class="table-responsive">
+      <table class="table table-stack stack-pairs align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col">{{ i18n.t('gateway') }}</th>
+            <th scope="col">{{ i18n.t('providerOn') }}</th>
+            <th scope="col">{{ i18n.t('payWith') }}</th>
+            <th scope="col">{{ i18n.t('lastPayment') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (gateway of shown.gateways; track gateway.id; let place = $index, top = $first, bottom = $last) {
+            <tr>
+              <td class="fw-medium" [attr.data-label]="i18n.t('gateway')">
+                {{ i18n.t('gateway.' + gateway.type | textKey) }}
+                @if (gateway.testMode) { &ngsp;<span class="role-tag">{{ i18n.t('testMode') }}</span> }
+              </td>
+              <td [attr.data-label]="i18n.t('providerOn')">
+                <div class="form-switch">
+                  <input type="checkbox" class="form-check-input" [checked]="gateway.active" [disabled]="busy() || !mayChange() || (!gateway.ready && !gateway.active)" (change)="setActive(gateway, $event)" [attr.aria-label]="i18n.t('providerOn') + ': ' + (i18n.t('gateway.' + gateway.type | textKey))" />
+                </div>
+              </td>
+              <td [attr.data-label]="i18n.t('payWith')">@for (method of gateway.methods; track method) { <div>{{ i18n.t('method.' + method | textKey) }}</div> } @empty { – }</td>
+              <td [attr.data-label]="i18n.t('lastPayment')">
+                @if (!gateway.ready) { <span [class]="gateway.active ? 'text-danger' : 'text-secondary'">{{ i18n.t('detailsMissing') }}</span> }
+                @else if (failedLast(gateway)) {
+                  <span class="text-danger">{{ i18n.t('gatewayFailed') }} {{ i18n.dateTime(gateway.lastFailedAt) }}</span>
+                  <bdi class="d-block small text-secondary text-break" dir="ltr">{{ gateway.lastError }}</bdi>
+                }
+                @else if (gateway.lastUsedAt) { {{ i18n.dateTime(gateway.lastUsedAt) }} }
+                @else { <span class="text-secondary">{{ i18n.t('neverUsed') }}</span> }
+              </td>
+              <td class="text-nowrap text-end">
+                @if (mayChange()) {
+                  @if (shown.gateways.length > 1) {
+                    <div class="btn-group">
+                      <button class="btn btn-sm btn-outline-secondary" [disabled]="top || busy()" (click)="move(shown.gateways, place, -1)" [attr.aria-label]="i18n.t('moveUp') + ': ' + (i18n.t('gateway.' + gateway.type | textKey))" [title]="i18n.t('moveUp')"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+                      <button class="btn btn-sm btn-outline-secondary" [disabled]="bottom || busy()" (click)="move(shown.gateways, place, 1)" [attr.aria-label]="i18n.t('moveDown') + ': ' + (i18n.t('gateway.' + gateway.type | textKey))" [title]="i18n.t('moveDown')"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+                    </div>
+                  }
+                  <button class="btn btn-sm btn-outline-secondary ms-2" (click)="edit(gateway)" [attr.aria-label]="i18n.t('edit') + ': ' + (i18n.t('gateway.' + gateway.type | textKey))">{{ i18n.t('edit') }}</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+} @else {
+  <div class="card mb-4"><app-load-state [error]="settings.error()" (retry)="settings.reload()" /></div>
+}
+
+<dialog #box aria-labelledby="gateway-title">
+  <form (ngSubmit)="save()" novalidate autocomplete="off">
+    <div class="vstack gap-3 p-4">
+      @if (gateway(); as open) {
+        <div>
+          <h2 id="gateway-title" class="h5 mb-1">{{ i18n.t('editGateway') }}: {{ i18n.t('gateway.' + open.type | textKey) }}</h2>
+          <div class="form-text mt-0">{{ i18n.t('gatewayHint.' + open.type | textKey) }}</div>
+        </div>
+      }
+      @for (field of gateway()?.fields; track field.name) {
+        <div>
+          <label class="form-label" [for]="'gateway-' + field.name">{{ i18n.t('gatewayField.' + field.name | textKey) }}@if (!field.required) { <span class="text-secondary fw-normal"> ({{ i18n.t('optional') }})</span> }</label>
+          <input [id]="'gateway-' + field.name" [name]="field.name" class="form-control" [type]="field.secret ? 'password' : 'text'" [class.is-invalid]="invalid()['settings.' + field.name]" [ngModel]="values()[field.name] ?? ''" (ngModelChange)="setValue(field.name, $event)" dir="ltr" [attr.autocomplete]="field.secret ? 'new-password' : 'off'" spellcheck="false" />
+          @if (invalid()['settings.' + field.name]; as text) { <div class="invalid-feedback">{{ text }}</div> }
+          @else if (field.secret && gateway()?.ready) { <div class="form-text">{{ i18n.t('secretKept') }}</div> }
+        </div>
+      }
+      @if (error()) { <div class="alert alert-danger mb-0" role="alert">{{ error() }}</div> }
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-outline-secondary" (click)="box.close()">{{ i18n.t('cancel') }}</button>
+      <button class="btn btn-primary" [disabled]="busy()">{{ i18n.t('save') }}</button>
+    </div>
+  </form>
+</dialog>
