@@ -427,7 +427,7 @@ describe('Management pages', () => {
       startedAt: '2026-01-05T15:02:00Z', endedAt: '2026-01-05T16:31:00Z', studentCount: 3, presentCount: 1, lateCount: 1, absentCount: 1,
       quizTitle: 'Fractions', quizAverage: 7.5, topic: 'Fractions', homework: 'Page 12', homeworkDue: '2026-01-12', reportSentAt: '2026-01-05T17:00:00Z',
     };
-    const student = { kind: 'CHILD', id: '01a2c40f-0000-7000-8000-000000000009', fullName: 'Yara Hisham', paysFor: 'TERM', pricePerSession: 150, attendance: 'LATE', note: 'Bus was late', mark: 7, behavior: 'GREAT', parentNote: 'Well done' };
+    const student = { kind: 'CHILD', id: '01a2c40f-0000-7000-8000-000000000009', fullName: 'Yara Hisham', paysFor: 'TERM', pricePerSession: 150, attendance: 'LATE', note: 'Bus was late', mark: 7, behavior: 'GREAT', behaviorNote: 'Helped others', homeworkStatus: 'MISSING', homeworkNote: 'Forgot page 13', parentNote: 'Well done' };
     const card = () => harness.routeNativeElement!.querySelector('app-sessions-card')!;
     const words = () => card().textContent!.replace(/\s+/g, ' ');
     const page = { items: [held], page: 0, size: 10, totalItems: 11, totalPages: 2 };
@@ -435,8 +435,9 @@ describe('Management pages', () => {
       card().querySelector<HTMLButtonElement>('tbody button')!.click();
       await settle();
       harness.detectChanges();
-      await reply(url, { session: held, students: [student, { ...student, id: '01a2c40f-0000-7000-8000-000000000010', fullName: 'Omar Sayed', attendance: null, note: null, mark: null, behavior: null, parentNote: null }] });
-      expect(words()).toMatch(/Nile Center.*Yara Hisham Pays for a term · 150 EGP per session Quiz 7 out of 10 · Behavior: Great Bus was late\s*Note to the parent: Well done\s*Late.*Omar Sayed.*Not taken yet/i);
+      await reply(url, { session: held, students: [student, { ...student, id: '01a2c40f-0000-7000-8000-000000000010', fullName: 'Omar Sayed', attendance: null, note: null, mark: null, behavior: null, behaviorNote: null, homeworkStatus: null, homeworkNote: null, parentNote: null }] });
+      expect(words()).toMatch(/Nile Center.*Yara Hisham Pays for a term · 150 EGP per session Quiz 7 out of 10 · Behavior: Great, Helped others\s*Homework: Partly done, Forgot page 13\s*Bus was late\s*Note to the parent: Well done\s*Late.*Omar Sayed.*Not taken yet/i);
+      expect(words().split('Omar Sayed')[1]).not.toMatch(/Behavior|Homework:/);
       expect(words()).toMatch(/Quiz average 7.5 out of 10.*Homework\s*Page 12\s*due 12 Jan 2026/i);
       return card().querySelector('li a')?.getAttribute('href');
     };
@@ -522,7 +523,7 @@ describe('Management pages', () => {
         quizTitle: null, quizAverage: null, topic: null, homework: null, homeworkDue: null, reportSentAt: null,
       };
       const row = { session, teacher: who };
-      const student = { kind: 'CHILD', id: '01a2c40f-0000-7000-8000-000000000009', fullName: 'Yara Hisham', paysFor: 'TERM', pricePerSession: 150, attendance: 'LATE', note: null, mark: null, behavior: null, parentNote: null };
+      const student = { kind: 'CHILD', id: '01a2c40f-0000-7000-8000-000000000009', fullName: 'Yara Hisham', paysFor: 'TERM', pricePerSession: 150, attendance: 'LATE', note: null, mark: null, behavior: null, behaviorNote: null, homeworkStatus: null, homeworkNote: null, parentNote: null };
 
       signIn('USER_READ');
       await harness.navigateByUrl('/sessions?grade=PREP_3&status=RUNNING&from=2026-01-01&to=2026-01-31');
@@ -817,7 +818,11 @@ describe('Management pages', () => {
     expect(await asked([])).toEqual({ size: '20', grade: 'PREP_2', search: 'yara' });
     [...card().querySelectorAll('button')].find((it) => it.textContent!.trim() === 'Clear filters')!.click();
     harness.detectChanges();
+    // The filters stay while all students load again.
+    expect(card().querySelector('input[type=search]')).toBe(search);
+    expect(card().textContent).toContain('Nothing matches');
     expect(await asked([yara])).toEqual({ size: '20' });
+    expect(card().querySelector('input[type=search]')).toBe(search);
     expect(card().querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('');
   });
 
@@ -868,13 +873,13 @@ describe('Management pages', () => {
     const came = {
       id: '01a2c40f-0000-7000-8000-000000000011', seasonId: '01a2c40f-0000-7000-8000-000000000005', teacher: { id: '01a2c40f-0000-7000-8000-000000000007', fullName: 'Mariam Adel', subjects: [] },
       group: { id: '01a2c40f-0000-7000-8000-000000000008', name: 'Prep 3 B' }, date: '2026-01-05', startTime: '17:00', minutes: 90, status: 'ENDED', attendance: 'ABSENT', note: 'Ill',
-      mark: 6, behavior: 'NEEDS_CARE', parentNote: null, topic: null, homework: null, homeworkDue: null, reportSentAt: null,
+      mark: 6, behavior: 'NEEDS_CARE', behaviorNote: 'Talked a lot', homeworkStatus: 'NOT_DONE', homeworkNote: 'Was ill', parentNote: null, topic: null, homework: null, homeworkDue: null, reportSentAt: null,
     };
     const history = { presentCount: 12, lateCount: 2, absentCount: 1, quizAverage: 7.2, sessions: { items: [came], page: 0, size: 10, totalItems: 15, totalPages: 2 } };
     const card = () => harness.routeNativeElement!.querySelector('app-attendance-card')!;
     const check = (teacherLink: string) => {
       const words = card().textContent!.replace(/\s+/g, ' ');
-      expect(words).toMatch(/Present: 12\s*Late: 2\s*Absent: 1\s*Quiz average: 7.2 out of 10.*Prep 3 B\s*Mariam Adel\s*5 Jan 2026\s*5:00 pm\s*Absent\s*Ill\s*6 out of 10\s*Needs care/i);
+      expect(words).toMatch(/Present: 12\s*Late: 2\s*Absent: 1\s*Quiz average: 7.2 out of 10.*Prep 3 B\s*Mariam Adel\s*5 Jan 2026\s*5:00 pm\s*Absent\s*Ill\s*6 out of 10\s*Needs care\s*Talked a lot\s*Not done\s*Was ill/i);
       expect(card().querySelector('a')!.getAttribute('href')).toBe(teacherLink);
     };
     TestBed.inject(Auth).user.set({ id: '01a2c40f-0000-7000-8000-000000000001', roles: ['ADMIN'], permissions: ['CHILD_READ', 'MEMBERSHIP_READ'] } as unknown as User);

@@ -218,6 +218,8 @@ export interface SaveGroup {
 
 export type Attendance = 'PRESENT' | 'LATE' | 'ABSENT';
 export type Behavior = 'GREAT' | 'GOOD' | 'NEEDS_CARE';
+/** `MISSING`: a part of it is missing. */
+export type HomeworkStatus = 'DONE' | 'MISSING' | 'NOT_DONE';
 
 /** What a teacher writes about a lesson. Null until they do. */
 export interface LessonReport {
@@ -232,6 +234,10 @@ export interface LessonNotes {
   /** Of the quiz, 0 to 10. */
   mark: number | null;
   behavior: Behavior | null;
+  behaviorNote: string | null;
+  /** Of the homework they had for this lesson. */
+  homeworkStatus: HomeworkStatus | null;
+  homeworkNote: string | null;
   /** For the parent. */
   parentNote: string | null;
 }

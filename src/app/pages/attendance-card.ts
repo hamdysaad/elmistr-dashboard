@@ -38,6 +38,7 @@ import { TextKeyPipe } from '../core/text-key.pipe';
                   <th scope="col">{{ i18n.t('attendance') }}</th>
                   <th scope="col">{{ i18n.t('quiz') }}</th>
                   <th scope="col">{{ i18n.t('behavior') }}</th>
+                  <th scope="col">{{ i18n.t('homework') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -54,7 +55,8 @@ import { TextKeyPipe } from '../core/text-key.pipe';
                       @if (it.parentNote) { <div class="small text-secondary">{{ i18n.t('noteToParent') }}: <bdi>{{ it.parentNote }}</bdi></div> }
                     </td>
                     <td class="text-nowrap" [attr.data-label]="i18n.t('quiz')">{{ it.mark === null ? '–' : it.mark + ' ' + i18n.t('outOfTen') }}</td>
-                    <td [attr.data-label]="i18n.t('behavior')">{{ it.behavior ? i18n.t('behavior.' + it.behavior | textKey) : '–' }}</td>
+                    <td [attr.data-label]="i18n.t('behavior')">{{ it.behavior ? i18n.t('behavior.' + it.behavior | textKey) : '–' }}@if (it.behaviorNote) { <div class="small text-secondary"><bdi>{{ it.behaviorNote }}</bdi></div> }</td>
+                    <td [attr.data-label]="i18n.t('homework')">{{ it.homeworkStatus ? i18n.t('homework.' + it.homeworkStatus | textKey) : '–' }}@if (it.homeworkNote) { <div class="small text-secondary"><bdi>{{ it.homeworkNote }}</bdi></div> }</td>
                   </tr>
                 }
               </tbody>

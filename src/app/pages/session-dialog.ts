@@ -47,11 +47,18 @@ import { TextKeyPipe } from '../core/text-key.pipe';
                     <div class="small text-secondary">
                       {{ i18n.t('pays.' + student.paysFor | textKey) }}@if (student.pricePerSession !== null) {&ngsp;· {{ student.pricePerSession }} {{ i18n.t('perSession') }} }
                     </div>
-                    @if (student.mark !== null || student.behavior) {
+                    @if (student.mark !== null || student.behavior || student.behaviorNote) {
                       <div class="small text-secondary">
                         @if (student.mark !== null) { {{ i18n.t('quiz') }} {{ student.mark }} {{ i18n.t('outOfTen') }} }
-                        @if (student.mark !== null && student.behavior) { · }
-                        @if (student.behavior) { {{ i18n.t('behavior') }}: {{ i18n.t('behavior.' + student.behavior | textKey) }} }
+                        @if (student.mark !== null && (student.behavior || student.behaviorNote)) { · }
+                        @if (student.behavior || student.behaviorNote) {
+                          {{ i18n.t('behavior') }}:&ngsp;@if (student.behavior) {{{ i18n.t('behavior.' + student.behavior | textKey) }}}@if (student.behavior && student.behaviorNote) {{{ comma() }}&ngsp;}@if (student.behaviorNote) {<bdi>{{ student.behaviorNote }}</bdi>}
+                        }
+                      </div>
+                    }
+                    @if (student.homeworkStatus || student.homeworkNote) {
+                      <div class="small text-secondary">
+                        {{ i18n.t('homework') }}:&ngsp;@if (student.homeworkStatus) {{{ i18n.t('homework.' + student.homeworkStatus | textKey) }}}@if (student.homeworkStatus && student.homeworkNote) {{{ comma() }}&ngsp;}@if (student.homeworkNote) {<bdi>{{ student.homeworkNote }}</bdi>}
                       </div>
                     }
                     @if (student.note) { <div class="small"><bdi>{{ student.note }}</bdi></div> }
@@ -78,6 +85,10 @@ export class SessionDialog {
   protected readonly shown = signal<TeachingSession | null>(null);
   private readonly source = signal<Observable<SessionDetails> | undefined>(undefined);
   protected readonly details = rxResource({ params: () => this.source(), stream: ({ params }) => params });
+
+  protected comma(): string {
+    return this.i18n.language() === 'ar' ? '،' : ',';
+  }
 
   /** [details] is loaded each time it opens. */
   open(session: TeachingSession, details: Observable<SessionDetails>): void {
