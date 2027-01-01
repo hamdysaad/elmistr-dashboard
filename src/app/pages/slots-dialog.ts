@@ -28,6 +28,7 @@ const NEW_TIME: Time = { day: 'SATURDAY', date: '', startTime: '', minutes: 90 }
       <form (ngSubmit)="save()" novalidate>
         <div class="vstack gap-3 p-4">
           <h2 id="slots-title" class="h5 mb-0">{{ i18n.t(slot() ? 'editSlot' : 'addSlots') }}</h2>
+          @if (forGroup()) { <p class="text-secondary mb-0">{{ i18n.t('slotsForGroup') }}</p> }
           @if (slot(); as saved) {
             @if (saved.group; as group) { <p class="text-secondary mb-0">{{ i18n.t('movesGroup') }} <bdi class="fw-medium">{{ group.name }}</bdi>. {{ i18n.t('heldKeepTime') }}</p> }
           }
@@ -68,16 +69,20 @@ export class SlotsDialog {
   readonly seasonId = input.required<string>();
   readonly firstDay = input('');
   readonly lastDay = input('');
-  readonly saved = output<void>();
+  /** Whether a new group comes next. */
+  readonly saved = output<boolean>();
 
   protected readonly days = DAYS;
   protected readonly slot = signal<SeasonSlot | null>(null);
+  /** The first step of a new group, when no slot is free. */
+  protected readonly forGroup = signal(false);
   protected readonly times = signal<Time[]>([]);
   protected readonly error = signal('');
   protected readonly busy = signal(false);
   protected readonly complete = computed(() => this.times().every((it) => it.startTime && it.minutes && (it.day !== 'DATE' || it.date)));
 
-  open(slot: SeasonSlot | null): void {
+  open(slot: SeasonSlot | null, forGroup = false): void {
+    this.forGroup.set(forGroup);
     this.slot.set(slot);
     this.times.set([slot ? { day: slot.date ? 'DATE' : slot.day, date: slot.date ?? '', startTime: slot.startTime, minutes: slot.minutes } : NEW_TIME]);
     this.error.set('');
@@ -113,7 +118,7 @@ export class SlotsDialog {
       else await firstValueFrom(this.api.addSlots(this.owner(), this.seasonId(), slots));
       this.box().nativeElement.close();
       this.toast.show(this.i18n.t('saved'));
-      this.saved.emit();
+      this.saved.emit(this.forGroup());
     } catch (error) {
       this.error.set(this.errors.read(error).message);
     } finally {

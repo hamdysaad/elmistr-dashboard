@@ -736,6 +736,36 @@ describe('Management pages', () => {
       expect(labels).toEqual(['Add season', 'Prep 3 B', 'Details']);
     });
 
+    it('asks for the times of a new group first when no slot is free', async () => {
+      const url = `/api/users/${teacher.id}`;
+      await openTeacher('USER_READ', 'SEASON_UPDATE');
+      await reply(`${url}/seasons`, [base]);
+      await reply(`${url}/seasons/${base.id}`, seasonWith(base, [group]));
+      await reply(`${url}/seasons/${base.id}/slots`, [slots[0]]);
+      await click('Add group');
+      const open = (dialog: string) => page().querySelector<HTMLDialogElement>(`${dialog} dialog`)!.open;
+      expect([open('app-slots-dialog'), open('app-save-group-dialog')]).toEqual([true, false]);
+      expect(page().querySelector('app-slots-dialog')!.textContent).toContain('All slots are taken.');
+      type('app-slots-dialog input[type=time]', '17:00');
+      await submit('app-slots-dialog');
+      sent('POST', `${url}/seasons/${base.id}/slots`).flush(ok([]));
+      await settle();
+      harness.detectChanges();
+      expect([open('app-slots-dialog'), open('app-save-group-dialog')]).toEqual([false, true]);
+      await load(url, base);
+      expect(page().querySelectorAll('app-save-group-dialog input[type=checkbox]').length).toBe(1);
+
+      // Slots alone do not lead to a group.
+      page().querySelector<HTMLDialogElement>('app-save-group-dialog dialog')!.close();
+      await click('Add slots');
+      expect(page().querySelector('app-slots-dialog')!.textContent).not.toContain('All slots are taken.');
+      type('app-slots-dialog input[type=time]', '19:00');
+      await submit('app-slots-dialog');
+      sent('POST', `${url}/seasons/${base.id}/slots`).flush(ok([]));
+      await settle();
+      expect(open('app-save-group-dialog')).toBe(false);
+    });
+
     it('lets an admin manage the seasons of a center', async () => {
       const url = `/api/centers/${nile.id}`;
       signIn('ADMIN', 'CENTER_READ', 'SEASON_UPDATE');
@@ -750,6 +780,45 @@ describe('Management pages', () => {
       const moved = sent('PUT', `${url}/slots/${noon.id}`);
       expect(moved.request.body).toEqual({ day: 'SUNDAY', date: null, startTime: '13:00', minutes: 90 });
     });
+  });
+
+  it('searches the students of a teacher and filters them by grade', async () => {
+    const url = `/api/users/${teacher.id}/students`;
+    const yara = { kind: 'CHILD', id: '01a2c40f-0000-7000-8000-000000000009', fullName: 'Yara Hisham', grade: 'PREP_3', managedBy: 'Hoda Hisham' };
+    const pageOf = (items: object[], totalPages = 1) => ({ items, page: 0, size: 20, totalItems: items.length, totalPages });
+    await openTeacher('USER_READ', 'MEMBERSHIP_READ');
+    for (const it of server.match((request) => request.url.endsWith('/options') || request.url.includes('/grades'))) it.flush(ok([{ code: 'PREP_2', name: 'Prep 2' }, { code: 'PREP_3', name: 'Prep 3' }]));
+    const asked = async (items: object[]) => {
+      await settle();
+      const request = server.expectOne((it) => it.url === url);
+      request.flush(ok(pageOf(items)));
+      await settle();
+      harness.detectChanges();
+      return Object.fromEntries(request.request.params.keys().map((key) => [key, request.request.params.get(key)]));
+    };
+    const card = () => harness.routeNativeElement!.querySelector('app-students-card')!;
+    expect(await asked([yara])).toEqual({ size: '20' });
+    expect(card().querySelector('h2')!.textContent).toContain('· 1');
+
+    const grade = card().querySelector('select')!;
+    grade.value = 'PREP_2';
+    grade.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    // The rows stay until the answer is there.
+    expect(card().textContent).toContain('Yara Hisham');
+    expect(await asked([])).toEqual({ size: '20', grade: 'PREP_2' });
+    expect(card().textContent).toContain('Nothing matches');
+
+    const search = card().querySelector<HTMLInputElement>('input[type=search]')!;
+    search.value = ' yara ';
+    search.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    harness.detectChanges();
+    expect(await asked([])).toEqual({ size: '20', grade: 'PREP_2', search: 'yara' });
+    [...card().querySelectorAll('button')].find((it) => it.textContent!.trim() === 'Clear filters')!.click();
+    harness.detectChanges();
+    expect(await asked([yara])).toEqual({ size: '20' });
+    expect(card().querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('');
   });
 
   it('shows the attendance of a student to an admin and a center', async () => {

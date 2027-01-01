@@ -91,7 +91,7 @@ interface Deleting {
         }
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top px-4 py-3">
           <h3 class="h6 mb-0">{{ i18n.t('groups') }}</h3>
-          @if (editable()) { <button class="btn btn-sm btn-outline-secondary" [disabled]="freeCount() === 0" [title]="freeCount() === 0 ? i18n.t('noFreeSlots') : ''" (click)="saveDialog.open(null)">{{ i18n.t('addGroup') }}</button> }
+          @if (editable()) { <button class="btn btn-sm btn-outline-secondary" [disabled]="!slots.hasValue()" (click)="freeCount() === 0 ? slotsDialog.open(null, true) : saveDialog.open(null)">{{ i18n.t('addGroup') }}</button> }
         </div>
         @if (!details.hasValue()) { <app-load-state [error]="details.error()" (retry)="details.reload()" /> }
         @else if (details.value().groups.length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noGroups') }}</p> }
@@ -149,7 +149,7 @@ interface Deleting {
     </section>
     <app-group-dialog #groupDialog [grades]="grades()" />
     <app-season-dialog #seasonDialog [owner]="owner()" (saved)="reload($event)" />
-    <app-slots-dialog #slotsDialog [owner]="owner()" [seasonId]="chosen()?.id ?? ''" [firstDay]="chosen()?.startDate ?? ''" [lastDay]="chosen()?.endDate ?? ''" (saved)="reload()" />
+    <app-slots-dialog #slotsDialog [owner]="owner()" [seasonId]="chosen()?.id ?? ''" [firstDay]="chosen()?.startDate ?? ''" [lastDay]="chosen()?.endDate ?? ''" (saved)="reload(); $event && saveDialog.open(null)" />
     <app-save-group-dialog #saveDialog [owner]="owner()" [seasonId]="chosen()?.id ?? ''" [slots]="slots.hasValue() ? slots.value() : []" [grades]="grades()" (saved)="reload()" />
     <app-group-students-dialog #studentsDialog [owner]="owner()" (changed)="reload()" />
     <dialog #confirm aria-labelledby="delete-from-season-title">

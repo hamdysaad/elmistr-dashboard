@@ -289,8 +289,8 @@ export class Api {
   }
 
   /** Who learns with a teacher or at a center. */
-  students(of: 'users' | 'centers', id: string, page: number, search = ''): Observable<Page<Student>> {
-    return this.get<Page<Student>>(`/api/${of}/${id}/students`, { params: listParams({ page, search }) });
+  students(of: 'users' | 'centers', id: string, page: number, search = '', grade = ''): Observable<Page<Student>> {
+    return this.get<Page<Student>>(`/api/${of}/${id}/students`, { params: listParams({ page, search, grade }) });
   }
 
   memberships(of: 'users' | 'children', id: string): Observable<Memberships> {
