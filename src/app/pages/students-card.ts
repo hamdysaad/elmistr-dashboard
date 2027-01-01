@@ -15,7 +15,7 @@ import { Pager } from '../core/pager';
   template: `
     <section class="card">
       <h2 class="h5 p-4 pb-3 mb-0">{{ i18n.t('students') }}@if (shown(); as result) {&ngsp;<span class="fw-normal text-secondary">· {{ result.totalItems }}</span>}</h2>
-      @if (filtered() || shown()?.totalItems) {
+      @if (narrowed() || shown()?.totalItems) {
         <div class="d-flex flex-wrap gap-3 px-4 pb-3">
           <select class="form-select role-filter" [attr.aria-label]="i18n.t('grade')" (change)="show({ grade: valueOf($event) })">
             <option value="" [selected]="!filter().grade">{{ i18n.t('allGrades') }}</option>
@@ -32,7 +32,7 @@ import { Pager } from '../core/pager';
       @if (students.error()) { <app-load-state [error]="students.error()" (retry)="students.reload()" /> }
       @else if (shown(); as result) {
         @if (result.items.length === 0) {
-          <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t(filtered() ? 'noResults' : 'noStudents') }}@if (filtered()) {&ngsp;<button class="btn btn-link p-0 align-baseline" (click)="show({ search: '', grade: '' })">{{ i18n.t('clearFilters') }}</button>}</p>
+          <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t(narrowed() ? 'noResults' : 'noStudents') }}@if (filtered()) {&ngsp;<button class="btn btn-link p-0 align-baseline" (click)="show({ search: '', grade: '' })">{{ i18n.t('clearFilters') }}</button>}</p>
         } @else {
           <div class="table-responsive border-top" [class.refreshing]="students.isLoading()" [attr.aria-busy]="students.isLoading()">
             <table class="table table-stack align-middle mb-0">
@@ -75,6 +75,8 @@ export class StudentsCard {
     source: () => ({ id: this.id(), loaded: this.students.hasValue() ? this.students.value() : undefined }),
     computation: ({ id, loaded }, previous) => loaded ?? (previous?.source.id === id ? previous.value : undefined),
   });
+  /** Also while all of them load again after the filters are cleared, so the filters do not go away for a moment. */
+  protected readonly narrowed = () => this.filtered() || (!!this.shown() && this.students.isLoading());
   protected readonly grades = rxResource({ params: () => this.i18n.language(), stream: () => this.api.catalogOptions('grades') });
 
   constructor() {

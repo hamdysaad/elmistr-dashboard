@@ -854,9 +854,14 @@ describe('Management pages', () => {
     await new Promise((resolve) => setTimeout(resolve, 350));
     harness.detectChanges();
     expect(await asked([])).toBe('size=10&search=zzz&grade=PREP_3&from=2026-01-01&to=2026-01-31');
+    const box = card().querySelector('input[type=search]');
     [...card().querySelectorAll('button')].find((it) => it.textContent!.trim() === 'Clear filters')!.click();
     harness.detectChanges();
+    // The filters stay while all sessions load again.
+    expect(card().querySelector('input[type=search]')).toBe(box);
+    expect(card().textContent).not.toContain('No sessions yet');
     expect(await asked([held], 984)).toBe('size=10');
+    expect(card().querySelector('input[type=search]')).toBe(box);
   });
 
   it('shows the attendance of a student to an admin and a center', async () => {
