@@ -1,6 +1,7 @@
 import { Component, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Api } from '../core/api';
+import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
 import { ListPage } from '../core/list-page';
 import { LoadState } from '../core/load-state';
@@ -20,7 +21,7 @@ import { ParentsTable } from './parents-table';
       <div class="p-3 border-bottom">
         <div class="search">
           <i class="bi bi-search" aria-hidden="true"></i>
-          @let hint = i18n.t(own() ? 'searchMyParents' : 'searchParents');
+          @let hint = i18n.t(!own() ? 'searchParents' : auth.hasRole('TEACHER') ? 'searchMyParents' : 'searchParentNames');
           <input type="search" class="form-control" [value]="q() ?? ''" (input)="searchLater($event)" [placeholder]="hint" [attr.aria-label]="hint" dir="auto" />
         </div>
       </div>
@@ -45,6 +46,7 @@ import { ParentsTable } from './parents-table';
 })
 export class ParentsPage extends ListPage {
   protected readonly i18n = inject(I18n);
+  protected readonly auth = inject(Auth);
   private readonly api = inject(Api);
   readonly own = input(false);
 

@@ -917,7 +917,7 @@ describe('Management pages', () => {
       expect(server.match((it) => it.url === '/api/parents').map((it) => (it.flush(ok(pageOf([hoda, { ...hoda, id: '3', fullName: null, invited: true, children: [] }, { ...hoda, id: '4', fullName: null, children: [] }]))), it.request.params.toString()))).toEqual(['size=10&search=hoda']);
       await settle();
       harness.detectChanges();
-      expect(links(harness.routeNativeElement!)).toEqual([`/users/${hoda.id}`, `/children/${hoda.children[0].id}`, `/children/${hoda.children[1].id}`, '/users/3', '/users/4']);
+      expect(links(harness.routeNativeElement!)).toEqual([`/users/${hoda.id}`, 'tel:+201001110002', `/children/${hoda.children[0].id}`, `/children/${hoda.children[1].id}`, '/users/3', 'tel:+201001110002', '/users/4', 'tel:+201001110002']);
       // One who signed up in the old app without a name is not waiting for anything.
       expect([...harness.routeNativeElement!.querySelectorAll('tbody tr')].slice(1).map((it) => it.textContent!.match(/Not signed up yet|No name yet/)![0])).toEqual(['Not signed up yet', 'No name yet']);
       expect(text()).toContain('+201001110002');
@@ -925,20 +925,21 @@ describe('Management pages', () => {
       expect(text()).toContain('Invited');
     });
 
-    it('shows a teacher those of their students, without phone numbers or links', async () => {
+    it('shows a teacher those of their students, with the phone number to call', async () => {
       signInAs('TEACHER', 'MY_STUDENTS_READ');
       await harness.navigateByUrl('/my-parents');
-      const own = { ...hoda, phone: null, status: null, invited: null };
-      await reply('/api/me/parents', pageOf([own, { ...own, id: '3', fullName: null, relation: null }]));
+      const own = { ...hoda, status: null, invited: null };
+      await reply('/api/me/parents', pageOf([own, { ...own, id: '3', fullName: null, relation: null, phone: null }]));
       expect(text()).toContain('Hoda Hisham');
       expect(text()).toContain('Yara Hisham');
       expect(text()).toContain('No name yet');
-      expect([...harness.routeNativeElement!.querySelectorAll('th')].map((it) => it.textContent)).toEqual(['Parent', 'Children']);
-      expect(links(harness.routeNativeElement!)).toEqual([]);
+      expect([...harness.routeNativeElement!.querySelectorAll('th')].map((it) => it.textContent)).toEqual(['Parent', 'Phone number', 'Children']);
+      expect(links(harness.routeNativeElement!)).toEqual(['tel:+201001110002']);
 
       signInAs('CENTER', 'MY_STUDENTS_READ');
       harness.detectChanges();
       expect(links(harness.routeNativeElement!)[0]).toBe(`/my-students/CHILD/${hoda.children[0].id}`);
+      expect(text()).not.toContain('+201001110002');
     });
 
     it('shows an admin those of a teacher, and searches them', async () => {

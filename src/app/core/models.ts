@@ -403,7 +403,7 @@ export interface ChildFilter extends ListFilter {
   grade: string;
 }
 
-/** A user with children. How to reach them is only for admins, and is null for a teacher or center. */
+/** A user with children. A teacher gets the phone number but not the email, and a center neither. */
 export interface Parent {
   id: string;
   /** Null until they sign up, and until they fill in a child whom this teacher added. */
