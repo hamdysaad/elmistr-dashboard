@@ -6,7 +6,7 @@ import {
   AppSetting, AppVersion, AttendanceHistory, Audit, AuditedKind, AuditLogEntry, BaseResponse, Booking, BookingDetails, CatalogEntry, CatalogFilter, CatalogKind,
   CatalogOption, Center, CenterMedia, CenterOption, CenterStudent, CenterTeacher, Child, ChildDetails, ChildFilter,
   CodeProvider, CodeSettings, CreateCatalogEntry, CreateUser, DeletedKind, DeletedRecord, GroupDetails, GroupFilter,
-  GroupOverview, GroupStudent, ListFilter, Memberships, Money, MoneyFilter, OnlinePayment, OtpChannel, Page, Parent, Payment, PaymentGateway, PaymentSettings, PayoutAccount, PayoutAccountDetails, Permission,
+  GroupOverview, GroupStudent, ListFilter, ListScope, Memberships, Money, MoneyFilter, OnlinePayment, OtpChannel, Page, Parent, Payment, PaymentGateway, PaymentSettings, PayoutAccount, PayoutAccountDetails, Permission,
   PlacesAndPrices, Plan, PlanCode, PlanPeriod, PlanSettings, Refund, Role, RoleName,
   SaveGroup, SaveSlot, Season, SeasonDetails, SeasonOverview, SeasonOwner, SeasonSlot, SessionDetails, SessionFilter, SessionOverview,
   StoreAccount, StorePurchase, StoreSettings, StoreType, Student, StudyGroup, Subscription, TeacherFile, TeacherLocation, TeacherOption, TeacherPlanDetails, TeacherProfile, TeacherSessionFilter, TeachingGroup, TeachingSession, UpdateCatalogEntry,
@@ -24,9 +24,14 @@ const centerUrl = (id: string | null) => (id === null ? '/api/me/center' : `/api
 
 const teacherUrl = (id: string, atMyCenter: boolean) => (atMyCenter ? `/api/me/center/teachers/${id}` : `/api/users/${id}`);
 
+const MY_TEACHING = '/api/me/teacher';
+
+const scopeUrl = (scope: ListScope) => ({ ALL: '/api', MY_CENTER: centerUrl(null), MINE: MY_TEACHING })[scope];
+
 const seasonOwnerUrl = (owner: SeasonOwner) => {
   switch (owner.kind) {
     case 'MY_CENTER': return centerUrl(null);
+    case 'ME': return MY_TEACHING;
     case 'CENTER': return centerUrl(owner.id);
     case 'TEACHER': return teacherUrl(owner.id, false);
     case 'TEACHER_AT_MY_CENTER': return teacherUrl(owner.id, true);
@@ -151,17 +156,25 @@ export class Api {
     return this.get<TeacherLocation[]>('/api/teacher-locations', { params: Object.fromEntries(Object.entries(filter).filter(([, value]) => value)) });
   }
 
-  allGroups(filter: GroupFilter, atMyCenter: boolean): Observable<Page<GroupOverview>> {
-    return this.get<Page<GroupOverview>>(`${atMyCenter ? centerUrl(null) : '/api'}/groups`, { params: listParams(filter) });
+  allGroups(filter: GroupFilter, scope: ListScope): Observable<Page<GroupOverview>> {
+    return this.get<Page<GroupOverview>>(`${scopeUrl(scope)}/groups`, { params: listParams(filter) });
   }
 
-  allSessions(filter: SessionFilter, atMyCenter: boolean): Observable<Page<SessionOverview>> {
-    return this.get<Page<SessionOverview>>(`${atMyCenter ? centerUrl(null) : '/api'}/sessions`, { params: listParams(filter) });
+  /** Without the teacher when they are my own. */
+  allSessions(filter: SessionFilter, scope: ListScope): Observable<Page<SessionOverview>> {
+    if (scope !== 'MINE') return this.get<Page<SessionOverview>>(`${scopeUrl(scope)}/sessions`, { params: listParams(filter) });
+    return this.get<Page<TeachingSession>>(`${MY_TEACHING}/sessions`, { params: listParams(filter) }).pipe(
+      map((page) => ({ ...page, items: page.items.map((session) => ({ session, teacher: null })) })),
+    );
+  }
+
+  mySession(id: string): Observable<SessionDetails> {
+    return this.get<SessionDetails>(`${MY_TEACHING}/sessions/${id}`);
   }
 
   /** The seasons of those groups. */
-  seasonsToFilter(filter: { id?: string; search?: string }, atMyCenter: boolean): Observable<Page<SeasonOverview>> {
-    return this.get<Page<SeasonOverview>>(`${atMyCenter ? centerUrl(null) : '/api'}/groups/seasons`, { params: listParams(filter) });
+  seasonsToFilter(filter: { id?: string; search?: string }, scope: ListScope): Observable<Page<SeasonOverview>> {
+    return this.get<Page<SeasonOverview>>(`${scopeUrl(scope)}/groups/seasons`, { params: listParams(filter) });
   }
 
   sessionAtMyCenter(id: string): Observable<SessionDetails> {
@@ -473,12 +486,13 @@ export class Api {
     return this.get<Page<Subscription>>('/api/subscriptions', { params: listParams(filter) });
   }
 
-  bookings(filter: MoneyFilter): Observable<Page<Booking>> {
-    return this.get<Page<Booking>>('/api/bookings', { params: listParams(filter) });
+  /** Of everyone, or with [mine] those of the teacher who is signed in. The same goes for the one below. */
+  bookings(filter: MoneyFilter, mine = false): Observable<Page<Booking>> {
+    return this.get<Page<Booking>>(`${mine ? MY_TEACHING : '/api'}/bookings`, { params: listParams(filter) });
   }
 
-  booking(id: string): Observable<BookingDetails> {
-    return this.get<BookingDetails>(`/api/bookings/${id}`);
+  booking(id: string, mine = false): Observable<BookingDetails> {
+    return this.get<BookingDetails>(`${mine ? MY_TEACHING : '/api'}/bookings/${id}`);
   }
 
   payments(filter: MoneyFilter): Observable<Page<Payment>> {

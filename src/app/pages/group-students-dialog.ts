@@ -70,7 +70,7 @@ export class GroupStudentsDialog {
   protected readonly taken = computed(() => this.students().map(key));
   protected readonly findStudents = (search: string) => {
     const owner = this.owner();
-    const found = owner.kind === 'MY_CENTER' ? this.api.myStudents({ search, sort: 'name', page: 0 }) : this.api.students(owner.kind === 'CENTER' ? 'centers' : 'users', owner.id, 0, search);
+    const found = !('id' in owner) ? this.api.myStudents({ search, sort: 'name', page: 0 }) : this.api.students(owner.kind === 'CENTER' ? 'centers' : 'users', owner.id, 0, search);
     return found.pipe(map((page) => page.items.map(toChoice)));
   };
 

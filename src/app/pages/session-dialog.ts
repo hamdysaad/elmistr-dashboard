@@ -41,7 +41,7 @@ import { TextKeyPipe } from '../core/text-key.pipe';
               @for (student of details.value().students; track student.kind + student.id) {
                 <li class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
                   <div>
-                    @if (atMyCenter() || student.kind === 'USER' || auth.can('CHILD_READ')) {
+                    @if (atMyCenter() || auth.can(student.kind === 'USER' ? 'USER_READ' : 'CHILD_READ')) {
                       <a class="row-link fw-medium" [routerLink]="atMyCenter() ? ['/my-students', student.kind, student.id] : [student.kind === 'CHILD' ? '/children' : '/users', student.id]" (click)="dialog.close()"><bdi>{{ student.fullName }}</bdi></a>
                     } @else { <bdi class="fw-medium">{{ student.fullName }}</bdi> }
                     <div class="small text-secondary">

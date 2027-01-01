@@ -72,6 +72,9 @@ describe('Management pages', () => {
             { path: 'users/:id', component: UserPage },
             { path: 'groups', component: GroupsPage },
             { path: 'teachers-map', component: TeachersMapPage },
+            { path: 'teaching/groups', component: GroupsPage, data: { mine: true } },
+            { path: 'teaching/sessions', component: SessionsPage, data: { mine: true } },
+            { path: 'teaching/bookings', component: BookingsPage, data: { mine: true } },
             { path: 'my-groups', component: GroupsPage, data: { atMyCenter: true } },
             { path: 'sessions', component: SessionsPage },
             { path: 'my-sessions', component: SessionsPage, data: { atMyCenter: true } },
@@ -478,6 +481,7 @@ describe('Management pages', () => {
     const seasonId = '01a2c40f-0000-7000-8000-000000000005';
     const pageOf = (...items: unknown[]) => ({ items, page: 0, size: 10, totalItems: items.length, totalPages: 1 });
     const signIn = (...permissions: Permission[]) => TestBed.inject(Auth).user.set({ id: '01a2c40f-0000-7000-8000-000000000001', roles: [permissions.includes('MY_CENTER_READ') ? 'CENTER' : 'ADMIN'], permissions } as unknown as User);
+    const signInTeacher = (...permissions: Permission[]) => TestBed.inject(Auth).user.set({ id: who.id, roles: ['TEACHER'], permissions } as unknown as User);
     const words = () => text()!.replace(/\s+/g, ' ');
     const links = () => [...harness.routeNativeElement!.querySelectorAll('tbody a')].map((it) => it.getAttribute('href'));
     const press = async (selector: string) => {
@@ -519,6 +523,23 @@ describe('Management pages', () => {
       expect(links()).toEqual([`/my-teachers/${who.id}`, `/my-teachers/${who.id}`, `/my-seasons?season=${seasonId}`]);
       await press('tbody button');
       server.expectOne((request) => request.url === `/api/me/center/groups/${group.id}`);
+
+      signInTeacher('MY_SEASONS_READ');
+      await harness.navigateByUrl('/teaching/groups?q=prep');
+      expect(server.expectOne((request) => request.url === '/api/me/teacher/groups').request.params.get('search')).toBe('prep');
+      await harness.navigateByUrl('/teaching/groups');
+      await reply('/api/me/teacher/groups', pageOf(own, saved));
+      expect(words()).toMatch(/Prep 3 B.*Nile Center.*3 of 12/i);
+      // It is all theirs, and they change it in the app.
+      expect(words()).not.toContain('Mariam Adel');
+      expect(links()).toEqual([]);
+      await press('tbody button');
+      await reply(`/api/me/teacher/groups/${group.id}`, groupWith(group, [{ kind: 'CHILD', id: 'c1', fullName: 'Yara Hisham', paysFor: 'TERM', pricePerSession: 150, paidInCash: false }]));
+      const open = harness.routeNativeElement!.querySelector('app-group-dialog')!;
+      expect(open.textContent).toContain('Yara Hisham');
+      expect(open.querySelector('a')).toBeNull();
+      await press('app-season-filter button');
+      server.expectOne((request) => request.url === '/api/me/teacher/groups/seasons');
     });
 
     it('lists the sessions by day and status, and shows who came', async () => {
@@ -551,6 +572,17 @@ describe('Management pages', () => {
       await reply('/api/sessions', pageOf(row));
       await press('tbody button');
       server.expectOne((request) => request.url === `/api/users/${who.id}/sessions/${session.id}`);
+
+      signInTeacher('MY_SESSIONS_READ');
+      await harness.navigateByUrl('/teaching/sessions');
+      await reply('/api/me/teacher/sessions', pageOf(session));
+      expect(words()).toMatch(/Prep 3 B.*Nile Center.*5 Jan 2026.*2 of 3.*Running/i);
+      expect(links()).toEqual([]);
+      await press('tbody button');
+      await reply(`/api/me/teacher/sessions/${session.id}`, { session, students: [student, { ...student, kind: 'USER', id: 'u1', fullName: 'Ziad Hassan' }] });
+      const open = harness.routeNativeElement!.querySelector('app-session-dialog')!;
+      expect(open.textContent).toContain('Ziad Hassan');
+      expect(open.querySelector('a')).toBeNull();
     });
 
     it('limits both lists to one season, which is searched for', async () => {
@@ -589,6 +621,9 @@ describe('Management pages', () => {
       signIn('MY_CENTER_READ');
       harness.detectChanges();
       expect(menu()).toEqual(['/my-groups', '/my-sessions']);
+      signInTeacher('MY_SEASONS_READ', 'MY_SESSIONS_READ');
+      harness.detectChanges();
+      expect(menu()).toEqual(['/teaching/groups', '/teaching/sessions']);
     });
   });
 
@@ -1437,6 +1472,19 @@ describe('Management pages', () => {
     harness.detectChanges();
     await flush('/api/bookings/b1', { booking, payments: [payment], refunds: [refund], unusedSessions: 2 });
     for (const shown of ['8 − 1 missed before', '1,050 EGP', 'marked by Hala Mostafa', '450 EGP', 'Not received', 'cannot be used any more: 2']) expect(shownText()).toContain(shown);
+  });
+
+  it('shows a teacher only their own bookings, to read', async () => {
+    TestBed.inject(Auth).user.set({ id: 't1', roles: ['TEACHER'], permissions: ['MY_EARNINGS_READ'] } as unknown as User);
+    await harness.navigateByUrl('/teaching/bookings?status=CONFIRMED');
+    expect((await flush('/api/me/teacher/bookings', page(booking))).get('status')).toBe('CONFIRMED');
+    for (const shown of ['Ziad Hassan', 'Nadia Kamel', '4,800 EGP', 'Confirmed']) expect(shownText()).toContain(shown);
+    expect(shownText()).not.toContain('Hala Mostafa');
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('tbody button')!.click();
+    harness.detectChanges();
+    await flush('/api/me/teacher/bookings/b1', { booking, payments: [payment], refunds: [refund], unusedSessions: 2 });
+    expect(shownText()).toContain('1,050 EGP');
+    expect(harness.routeNativeElement!.querySelector('a')).toBeNull();
   });
 
   it('lists all payments, and refunds in the other tab', async () => {

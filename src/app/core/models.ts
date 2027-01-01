@@ -113,8 +113,11 @@ export interface TeacherLocation {
   places: { place: Place; center: { id: string; name: string } | null; lat: number; lng: number; maxDistanceKm: number | null }[];
 }
 
-/** Whose seasons a page shows. `TEACHER_AT_MY_CENTER` is only for reading, what a teacher of my center has there. */
-export type SeasonOwner = { kind: 'MY_CENTER' } | { kind: 'CENTER' | 'TEACHER' | 'TEACHER_AT_MY_CENTER'; id: string };
+/** Which groups and sessions a list has: of everyone, of those who meet at my center, or my own as a teacher. */
+export type ListScope = 'ALL' | 'MY_CENTER' | 'MINE';
+
+/** Whose seasons a page shows. `ME` is the teacher who is signed in. `TEACHER_AT_MY_CENTER` is only for reading, what a teacher of my center has there. */
+export type SeasonOwner = { kind: 'MY_CENTER' | 'ME' } | { kind: 'CENTER' | 'TEACHER' | 'TEACHER_AT_MY_CENTER'; id: string };
 
 /** Dates are days, such as 2026-09-01. */
 export interface Season {
@@ -285,7 +288,8 @@ export interface SeasonOverview {
 /** A session in a list of many teachers. */
 export interface SessionOverview {
   session: TeachingSession;
-  teacher: { id: string; fullName: string };
+  /** Null when it is mine. */
+  teacher: { id: string; fullName: string } | null;
 }
 
 export interface SessionDetails {

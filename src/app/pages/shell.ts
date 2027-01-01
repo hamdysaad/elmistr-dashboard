@@ -91,6 +91,15 @@ const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permiss
               <a routerLink="/my-students" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-people" aria-hidden="true"></i>{{ i18n.t('myStudents') }}</a>
               <a routerLink="/my-parents" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-person-hearts" aria-hidden="true"></i>{{ i18n.t('myParents') }}</a>
             }
+            @if (auth.can('MY_SEASONS_READ')) {
+              <a routerLink="/teaching/groups" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-collection" aria-hidden="true"></i>{{ i18n.t('groups') }}</a>
+            }
+            @if (auth.can('MY_SESSIONS_READ')) {
+              <a routerLink="/teaching/sessions" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-clock-history" aria-hidden="true"></i>{{ i18n.t('sessions') }}</a>
+            }
+            @if (auth.can('MY_EARNINGS_READ')) {
+              <a routerLink="/teaching/bookings" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-calendar-check" aria-hidden="true"></i>{{ i18n.t('bookings') }}</a>
+            }
             <a routerLink="/account" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-person-gear" aria-hidden="true"></i>{{ i18n.t('myAccount') }}</a>
           </nav>
           <div class="who">

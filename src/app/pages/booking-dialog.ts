@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
@@ -21,14 +21,14 @@ import { TextKeyPipe } from '../core/text-key.pipe';
             <div>
               <dt>{{ i18n.t('student') }}</dt>
               <dd>
-                @if (booking.student.kind === 'USER' || auth.can('CHILD_READ')) {
+                @if (!mine() && (booking.student.kind === 'USER' || auth.can('CHILD_READ'))) {
                   <a [routerLink]="[booking.student.kind === 'CHILD' ? '/children' : '/users', booking.student.id]" (click)="dialog.close()"><bdi>{{ booking.student.fullName }}</bdi></a>
                 } @else { <bdi>{{ booking.student.fullName }}</bdi> }
               </dd>
             </div>
             <div><dt>{{ i18n.t('status') }}</dt><dd><span class="status" [attr.data-status]="booking.status">{{ i18n.t('booking.' + booking.status | textKey) }}</span></dd></div>
-            <div><dt>{{ i18n.t('role.TEACHER') }}</dt><dd><a [routerLink]="['/users', booking.teacher.id]" (click)="dialog.close()"><bdi>{{ booking.teacher.fullName }}</bdi></a></dd></div>
-            <div><dt>{{ i18n.t('parent') }}</dt><dd><a [routerLink]="['/users', booking.parent.id]" (click)="dialog.close()"><bdi>{{ booking.parent.fullName }}</bdi></a></dd></div>
+            @if (!mine()) { <div><dt>{{ i18n.t('role.TEACHER') }}</dt><dd><a [routerLink]="['/users', booking.teacher.id]" (click)="dialog.close()"><bdi>{{ booking.teacher.fullName }}</bdi></a></dd></div> }
+            <div><dt>{{ i18n.t('parent') }}</dt><dd>@if (mine()) { <bdi>{{ booking.parent.fullName }}</bdi> } @else { <a [routerLink]="['/users', booking.parent.id]" (click)="dialog.close()"><bdi>{{ booking.parent.fullName }}</bdi></a> }</dd></div>
             <div><dt>{{ i18n.t('group') }}</dt><dd>@if (booking.group; as group) { <bdi>{{ group.name }}</bdi> } @else { {{ i18n.t('groupNotChosen') }} }<div class="small text-secondary">{{ i18n.t('place.' + booking.place | textKey) }}</div></dd></div>
             <div><dt>{{ i18n.t('slots') }}</dt><dd>@for (slot of booking.slots; track slot.id) { <div class="small">{{ i18n.slot(slot) }}</div> } @empty { – }</dd></div>
             <div>
@@ -81,8 +81,10 @@ export class BookingDialog {
   protected readonly auth = inject(Auth);
   private readonly api = inject(Api);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  /** For the teacher whose booking it is. */
+  readonly mine = input(false);
   protected readonly id = signal<string | null>(null);
-  protected readonly loaded = rxResource({ params: () => this.id() ?? undefined, stream: ({ params }) => this.api.booking(params) });
+  protected readonly loaded = rxResource({ params: () => this.id() ?? undefined, stream: ({ params }) => this.api.booking(params, this.mine()) });
 
   open(id: string): void {
     this.id.set(id);

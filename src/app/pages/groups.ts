@@ -6,7 +6,7 @@ import { Auth } from '../core/auth';
 import { I18n } from '../core/i18n';
 import { ListPage } from '../core/list-page';
 import { LoadState } from '../core/load-state';
-import { GroupOverview } from '../core/models';
+import { GroupOverview, ListScope } from '../core/models';
 import { OptionNamePipe } from '../core/option-name.pipe';
 import { Pager } from '../core/pager';
 import { SortHeader } from '../core/sort-header';
@@ -14,7 +14,7 @@ import { TextKeyPipe } from '../core/text-key.pipe';
 import { GroupDialog } from './group-dialog';
 import { SeasonFilter } from './season-filter';
 
-/** The groups of all teachers, or for a center account those that meet there. They are changed in their season. */
+/** The groups of all teachers, or for a center account those that meet there, or for a teacher their own. They are changed in their season. */
 @Component({
   selector: 'app-groups',
   imports: [GroupDialog, LoadState, OptionNamePipe, Pager, RouterLink, SeasonFilter, SortHeader, TextKeyPipe],
@@ -22,7 +22,7 @@ import { SeasonFilter } from './season-filter';
     <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
       <div>
         <h1 class="h3 mb-1">{{ i18n.t('groups') }}</h1>
-        <p class="text-secondary mb-0">{{ i18n.t(atMyCenter() ? 'myGroupsHint' : 'groupsHint') }}</p>
+        <p class="text-secondary mb-0">{{ i18n.t(mine() ? 'myTeachingGroupsHint' : atMyCenter() ? 'myGroupsHint' : 'groupsHint') }}</p>
       </div>
       @if (atMyCenter()) { <a class="btn btn-outline-secondary" routerLink="/my-seasons">{{ i18n.t('mySeasons') }}</a> }
     </header>
@@ -38,10 +38,10 @@ import { SeasonFilter } from './season-filter';
           <option value="" [selected]="!grade()">{{ i18n.t('allGrades') }}</option>
           @for (option of gradeNames() ?? []; track option.code) { <option [value]="option.code" [selected]="option.code === grade()">{{ option.name }}</option> }
         </select>
-        <app-season-filter class="mw-100" [seasonId]="season()" [atMyCenter]="atMyCenter()" (picked)="filter({ season: $event })" />
+        <app-season-filter class="mw-100" [seasonId]="season()" [scope]="scope()" (picked)="filter({ season: $event })" />
         <div class="search flex-grow-1">
           <i class="bi bi-search" aria-hidden="true"></i>
-          <input type="search" class="form-control" [value]="q() ?? ''" (input)="searchLater($event)" [placeholder]="i18n.t('searchGroups')" [attr.aria-label]="i18n.t('searchGroups')" dir="auto" />
+          <input type="search" class="form-control" [value]="q() ?? ''" (input)="searchLater($event)" [placeholder]="i18n.t(mine() ? 'searchMyGroups' : 'searchGroups')" [attr.aria-label]="i18n.t(mine() ? 'searchMyGroups' : 'searchGroups')" dir="auto" />
         </div>
       </div>
       @if (groups.error()) {
@@ -59,7 +59,7 @@ import { SeasonFilter } from './season-filter';
               <thead>
                 <tr>
                   <th appSort="name" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('group') }}</th>
-                  <th scope="col">{{ i18n.t('role.TEACHER') }}</th>
+                  <th scope="col">{{ i18n.t(mine() ? 'where' : 'role.TEACHER') }}</th>
                   <th scope="col">{{ i18n.t('season') }}</th>
                   <th scope="col">{{ i18n.t('slots') }}</th>
                   <th scope="col">{{ i18n.t('students') }}</th>
@@ -75,9 +75,9 @@ import { SeasonFilter } from './season-filter';
                       <button class="btn btn-link p-0 fw-medium text-start" (click)="open(row)"><bdi>{{ group.name }}</bdi></button>
                       <div class="small text-secondary">{{ group.grade | optionName: gradeNames() }}</div>
                     </td>
-                    <td [attr.data-label]="i18n.t('role.TEACHER')">
-                      <a [routerLink]="[atMyCenter() ? '/my-teachers' : '/users', group.teacher.id]"><bdi>{{ group.teacher.fullName }}</bdi></a>
-                      <div class="small text-secondary">@if (group.center; as center) { <bdi>{{ center.name }}</bdi> } @else { {{ i18n.t('place.' + group.place | textKey) }} }</div>
+                    <td [attr.data-label]="i18n.t(mine() ? 'where' : 'role.TEACHER')">
+                      @if (!mine()) { <a [routerLink]="[atMyCenter() ? '/my-teachers' : '/users', group.teacher.id]"><bdi>{{ group.teacher.fullName }}</bdi></a> }
+                      <div [class]="mine() ? '' : 'small text-secondary'">@if (group.center; as center) { <bdi>{{ center.name }}</bdi> } @else { {{ i18n.t('place.' + group.place | textKey) }} }</div>
                     </td>
                     <td [attr.data-label]="i18n.t('season')">
                       <span class="text-nowrap">{{ i18n.day(row.season.startDate) }} –</span>&ngsp;<span class="text-nowrap">{{ i18n.day(row.season.endDate) }}</span>
@@ -118,6 +118,9 @@ export class GroupsPage extends ListPage {
 
   /** From the route, for a center account. */
   readonly atMyCenter = input(false, { transform: booleanAttribute });
+  /** From the route, for a teacher: only their own. */
+  readonly mine = input(false, { transform: booleanAttribute });
+  protected readonly scope = computed<ListScope>(() => (this.mine() ? 'MINE' : this.atMyCenter() ? 'MY_CENTER' : 'ALL'));
   readonly grade = input<string>();
   /** The id of one. */
   readonly season = input<string>();
@@ -129,20 +132,20 @@ export class GroupsPage extends ListPage {
   protected readonly gradeNames = computed(() => (this.grades.hasValue() ? this.grades.value() : undefined));
   protected readonly groups = rxResource({
     params: () => ({
-      atMyCenter: this.atMyCenter(),
+      scope: this.scope(),
       filter: { search: this.q() ?? '', seasonId: this.season() ?? '', grade: this.grade() ?? '', status: this.status() ?? '', sort: this.sort() ?? '', page: this.pageNumber(), size: this.size() },
     }),
-    stream: ({ params }) => this.api.allGroups(params.filter, params.atMyCenter),
+    stream: ({ params }) => this.api.allGroups(params.filter, params.scope),
   });
   protected readonly shown = this.keepRows(this.groups);
 
   protected open({ group }: GroupOverview): void {
-    this.dialog().open(this.atMyCenter() ? { kind: 'MY_CENTER' } : { kind: 'TEACHER', id: group.teacher.id }, group);
+    this.dialog().open(this.mine() ? { kind: 'ME' } : this.atMyCenter() ? { kind: 'MY_CENTER' } : { kind: 'TEACHER', id: group.teacher.id }, group);
   }
 
   /** Where this person can change the group. A center cannot change those in a teacher's own season. */
   protected seasonLink({ group, season, seasonCenter }: GroupOverview): string[] | null {
-    if (season.status !== 'OPEN') return null;
+    if (season.status !== 'OPEN' || this.mine()) return null;
     if (this.atMyCenter()) return seasonCenter && this.auth.can('MY_CENTER_UPDATE') ? ['/my-seasons'] : null;
     if (!this.auth.can('SEASON_UPDATE')) return null;
     if (!seasonCenter) return ['/users', group.teacher.id];

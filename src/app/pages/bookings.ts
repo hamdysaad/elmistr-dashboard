@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, booleanAttribute, computed, inject, input } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
@@ -10,14 +10,14 @@ import { Pager } from '../core/pager';
 import { TextKeyPipe } from '../core/text-key.pipe';
 import { BookingDialog } from './booking-dialog';
 
-/** What parents booked with all teachers. */
+/** What parents booked with all teachers, or with the teacher who is signed in. Teachers answer and mark payments in the app. */
 @Component({
   selector: 'app-bookings',
   imports: [BookingDialog, LoadState, Pager, RouterLink, TextKeyPipe],
   template: `
     <header class="mb-4">
       <h1 class="h3 mb-1">{{ i18n.t('bookings') }}</h1>
-      <p class="text-secondary mb-0">{{ i18n.t('bookingsHint') }}</p>
+      <p class="text-secondary mb-0">{{ i18n.t(mine() ? 'myBookingsHint' : 'bookingsHint') }}</p>
     </header>
     <div class="card">
       <div class="d-flex flex-wrap gap-3 p-3 border-bottom">
@@ -27,7 +27,7 @@ import { BookingDialog } from './booking-dialog';
         </select>
         <div class="search flex-grow-1">
           <i class="bi bi-search" aria-hidden="true"></i>
-          <input type="search" class="form-control" [value]="q() ?? ''" (input)="searchLater($event)" [placeholder]="i18n.t('searchPeople')" [attr.aria-label]="i18n.t('searchPeople')" dir="auto" />
+          <input type="search" class="form-control" [value]="q() ?? ''" (input)="searchLater($event)" [placeholder]="i18n.t(mine() ? 'searchMyBookings' : 'searchPeople')" [attr.aria-label]="i18n.t(mine() ? 'searchMyBookings' : 'searchPeople')" dir="auto" />
         </div>
       </div>
       @if (teacher() || parent()) {
@@ -51,7 +51,7 @@ import { BookingDialog } from './booking-dialog';
               <thead>
                 <tr>
                   <th scope="col">{{ i18n.t('student') }}</th>
-                  <th scope="col">{{ i18n.t('role.TEACHER') }}</th>
+                  @if (!mine()) { <th scope="col">{{ i18n.t('role.TEACHER') }}</th> }
                   <th scope="col">{{ i18n.t('parent') }}</th>
                   <th scope="col">{{ i18n.t('group') }}</th>
                   <th scope="col">{{ i18n.t('total') }}</th>
@@ -64,8 +64,8 @@ import { BookingDialog } from './booking-dialog';
                 @for (it of result.items; track it.id) {
                   <tr>
                     <td><button class="btn btn-link p-0 fw-medium text-start" (click)="dialog.open(it.id)"><bdi>{{ it.student.fullName }}</bdi></button><div class="small text-secondary">{{ i18n.date(it.createdAt) }}</div></td>
-                    <td [attr.data-label]="i18n.t('role.TEACHER')"><a [routerLink]="['/users', it.teacher.id]"><bdi>{{ it.teacher.fullName }}</bdi></a></td>
-                    <td [attr.data-label]="i18n.t('parent')"><a [routerLink]="['/users', it.parent.id]"><bdi>{{ it.parent.fullName }}</bdi></a></td>
+                    @if (!mine()) { <td [attr.data-label]="i18n.t('role.TEACHER')"><a [routerLink]="['/users', it.teacher.id]"><bdi>{{ it.teacher.fullName }}</bdi></a></td> }
+                    <td [attr.data-label]="i18n.t('parent')">@if (mine()) { <bdi>{{ it.parent.fullName }}</bdi> } @else { <a [routerLink]="['/users', it.parent.id]"><bdi>{{ it.parent.fullName }}</bdi></a> }</td>
                     <td [attr.data-label]="i18n.t('group')">@if (it.group; as group) { <bdi>{{ group.name }}</bdi> } @else { {{ i18n.t('groupNotChosen') }} }<div class="small text-secondary">{{ i18n.t('length.' + it.length | textKey) }}</div></td>
                     <td class="text-nowrap" [attr.data-label]="i18n.t('total')">{{ i18n.number(it.total) }} {{ i18n.t('egp') }}<div class="small text-secondary">{{ it.sessions }} × {{ i18n.number(it.price) }}</div></td>
                     <td class="text-nowrap" [attr.data-label]="i18n.t('paidAmount')">{{ i18n.number(it.paid) }} {{ i18n.t('egp') }}@if (it.late) { <div class="small text-danger">{{ i18n.t('payment.LATE') }}</div> }</td>
@@ -80,13 +80,15 @@ import { BookingDialog } from './booking-dialog';
         }
       } @else { <app-load-state /> }
     </div>
-    <app-booking-dialog #dialog />
+    <app-booking-dialog #dialog [mine]="mine()" />
   `,
 })
 export class BookingsPage extends ListPage {
   protected readonly i18n = inject(I18n);
   private readonly api = inject(Api);
 
+  /** From the route, for a teacher: only their own. */
+  readonly mine = input(false, { transform: booleanAttribute });
   readonly status = input<string>();
   /** The id of one. The same goes for the one below. */
   readonly teacher = input<string>();
@@ -95,8 +97,8 @@ export class BookingsPage extends ListPage {
   protected readonly filtered = computed(() => !!(this.q() || this.status() || this.teacher() || this.parent()));
   protected readonly person = rxResource({ params: () => this.teacher() ?? this.parent(), stream: ({ params }) => this.api.user(params) });
   protected readonly bookings = rxResource({
-    params: () => ({ search: this.q(), status: this.status(), teacherId: this.teacher(), userId: this.parent(), page: this.pageNumber(), size: this.size() }),
-    stream: ({ params }) => this.api.bookings(params),
+    params: () => ({ mine: this.mine(), filter: { search: this.q(), status: this.status(), teacherId: this.teacher(), userId: this.parent(), page: this.pageNumber(), size: this.size() } }),
+    stream: ({ params }) => this.api.bookings(params.filter, params.mine),
   });
   protected readonly shown = this.keepRows(this.bookings);
 
