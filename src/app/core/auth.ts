@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, firstValueFrom, from, switchMap, throwError } from 'rxjs';
 import { I18n } from './i18n';
@@ -8,23 +8,37 @@ import { appliesTo, AuthResponse, BaseResponse, isPrivileged, Permission, RoleNa
 
 const REFRESH_KEY = 'elmistr.refreshToken';
 
+/** How long to wait before trying again, when the server cannot be reached while the page loads. */
+const RETRY_AFTER_MS = [500, 1000, 2000, 4000];
+
+/** What the server answers when the session has ended. Anything else, such as too many requests or a restart, passes. */
+const REFUSED = [400, 401, 403];
+
+interface Renewed {
+  old: string | null;
+  accessToken: string;
+  refreshToken: string;
+}
+
 /** An account needs one of these permissions to use the dashboard. The first one it has is its home page. */
 const HOME_PAGES: [Permission, string][] = [
   ['USER_READ', '/users'], ['ROLE_READ', '/roles'], ['GRADE_READ', '/grades'], ['SUBJECT_READ', '/subjects'],
   ['CENTER_READ', '/centers'], ['CHILD_READ', '/children'], ['RECORD_RESTORE', '/deleted'], ['CODE_PROVIDER_READ', '/settings/otp'],
-  ['PLAN_READ', '/settings/plans'], ['PAYMENT_GATEWAY_READ', '/settings/payments'], ['BOOKING_READ', '/bookings'], ['PAYOUT_ACCOUNT_READ', '/payout-accounts'],
+  ['PLAN_READ', '/settings/plans'], ['PAYMENT_GATEWAY_READ', '/settings/payments'], ['APP_CONFIG_READ', '/settings/apps'], ['BOOKING_READ', '/bookings'], ['PAYOUT_ACCOUNT_READ', '/payout-accounts'],
 ];
 const OWN_HOME_PAGES: [Permission, string][] = [['MY_CENTER_READ', '/my-center'], ['MY_STUDENTS_READ', '/my-students']];
 
 /**
  * The access token stays in memory. The refresh token is in sessionStorage, not localStorage, because it
  * works only once: tabs sharing one would look like a stolen token to the backend and all be signed out.
+ * A duplicated tab does start with the same one, so tabs tell each other what they renewed.
  */
 @Injectable({ providedIn: 'root' })
 export class Auth {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly lists = inject(ListMemory);
+  private readonly otherTabs = new BroadcastChannel('elmistr.session');
   private refreshing: Promise<void> | null = null;
 
   accessToken: string | null = null;
@@ -34,6 +48,15 @@ export class Auth {
     () => HOME_PAGES.find(([permission]) => this.can(permission))?.[1] ?? OWN_HOME_PAGES.find(([permission]) => this.can(permission))?.[1],
   );
   readonly homeUrl = computed(() => this.ownHome() ?? '/account');
+
+  constructor() {
+    this.otherTabs.onmessage = ({ data }: MessageEvent<Renewed>) => {
+      if (!data.old || data.old !== sessionStorage.getItem(REFRESH_KEY)) return;
+      this.accessToken = data.accessToken;
+      sessionStorage.setItem(REFRESH_KEY, data.refreshToken);
+    };
+    inject(DestroyRef).onDestroy(() => this.otherTabs.close());
+  }
 
   can(permission: Permission): boolean {
     const user = this.user();
@@ -82,8 +105,15 @@ export class Auth {
 
   /** Keeps the session when the page is reloaded. */
   async restore(): Promise<void> {
-    if (!sessionStorage.getItem(REFRESH_KEY)) return;
-    await this.refresh().catch(() => undefined);
+    for (const wait of [...RETRY_AFTER_MS, null]) {
+      if (!sessionStorage.getItem(REFRESH_KEY)) return;
+      try {
+        return await this.refresh();
+      } catch {
+        // A refusal has removed the token. Otherwise the session may still be fine, so do not ask for the password yet.
+        if (wait !== null && sessionStorage.getItem(REFRESH_KEY)) await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+    }
   }
 
   /** Requests that fail together share one refresh, because the token works only once. */
@@ -95,11 +125,12 @@ export class Auth {
   private async doRefresh(): Promise<void> {
     const refreshToken = sessionStorage.getItem(REFRESH_KEY);
     try {
-      this.accept(await firstValueFrom(this.http.post<BaseResponse<AuthResponse>>('/api/auth/refresh', { refreshToken })));
+      const response = await firstValueFrom(this.http.post<BaseResponse<AuthResponse>>('/api/auth/refresh', { refreshToken }));
+      this.accept(response);
+      const { accessToken, refreshToken: next } = response.data.tokens!;
+      this.otherTabs.postMessage({ old: refreshToken, accessToken, refreshToken: next } satisfies Renewed);
     } catch (error) {
-      // Only a refusal ends the session. A network problem may pass.
-      const status = error instanceof HttpErrorResponse ? error.status : 0;
-      if (status >= 400 && status < 500) {
+      if (error instanceof HttpErrorResponse && REFUSED.includes(error.status)) {
         this.forget();
         void this.router.navigateByUrl('/login');
       }

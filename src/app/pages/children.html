@@ -31,7 +31,7 @@
               <th appSort="name" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('name') }}</th>
               <th scope="col">{{ i18n.t('grade') }}</th>
               <th scope="col">{{ i18n.t('school') }}</th>
-              <th scope="col">{{ i18n.t('role.USER') }}</th>
+              <th scope="col">{{ i18n.t('parent') }}</th>
               <th appSort="createdAt" [current]="sort()" (sortChange)="filter({ sort: $event })">{{ i18n.t('added') }}</th>
               <th></th>
             </tr>
@@ -50,7 +50,7 @@
                   <bdi>{{ child.school ?? '–' }}</bdi>
                   @if (child.schoolType) { <div class="small text-secondary">{{ i18n.t('schoolType.' + child.schoolType | textKey) }}</div> }
                 </td>
-                <td [attr.data-label]="i18n.t('role.USER')"><a [routerLink]="['/users', child.user.id]"><bdi>{{ child.user.fullName || i18n.t('notSignedUp') }}</bdi></a></td>
+                <td [attr.data-label]="i18n.t('parent')"><a [routerLink]="['/users', child.user.id]"><bdi>{{ child.user.fullName || i18n.t(child.user.invited ? 'notSignedUp' : 'noName') }}</bdi></a></td>
                 <td class="text-nowrap text-secondary" [attr.data-label]="i18n.t('added')">{{ i18n.date(child.createdAt) }}</td>
                 <td class="text-end"><a class="btn btn-sm btn-outline-secondary" [routerLink]="['/children', child.id]">{{ i18n.t('details') }}</a></td>
               </tr>

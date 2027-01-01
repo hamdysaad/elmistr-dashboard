@@ -1,0 +1,192 @@
+<h1 class="h3 mb-1">{{ i18n.t('appsAndGeneral') }}</h1>
+<p class="text-secondary mb-4">{{ i18n.t('appsAndGeneralHint') }}</p>
+
+<section class="card mb-4" id="versions">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-4 pb-3">
+    <h2 class="h5 mb-0">{{ i18n.t('appVersions') }}</h2>
+    @if (mayChange() && versions.hasValue() && free().length) { <button class="btn btn-sm btn-primary" (click)="openVersion(null)">{{ i18n.t('addVersion') }}</button> }
+  </div>
+  @if (versions.hasValue()) {
+    @if (versions.value().length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noAppVersions') }}</p> }
+    @else {
+      <div class="table-responsive border-top">
+        <table class="table table-stack stack-pairs align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">{{ i18n.t('mobileApp') }}</th>
+              <th scope="col">{{ i18n.t('minimumVersion') }}</th>
+              <th scope="col">{{ i18n.t('latestVersion') }}</th>
+              <th scope="col">{{ i18n.t('storeUrl') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of versions.value(); track item.id) {
+              <tr>
+                <td [attr.data-label]="i18n.t('mobileApp')"><span class="fw-medium">{{ i18n.t('app.' + item.app | textKey) }}</span><div class="small text-secondary">{{ i18n.t('platform.' + item.platform | textKey) }}</div></td>
+                <td [attr.data-label]="i18n.t('minimumVersion')"><bdi dir="ltr">{{ item.minimumVersion }}</bdi></td>
+                <td [attr.data-label]="i18n.t('latestVersion')"><bdi dir="ltr">{{ item.latestVersion }}</bdi></td>
+                <td [attr.data-label]="i18n.t('storeUrl')">@if (item.storeUrl) { <a [href]="item.storeUrl" target="_blank" rel="noopener" class="text-break"><bdi dir="ltr">{{ item.storeUrl }}</bdi></a> } @else { – }</td>
+              <td class="text-nowrap text-end">
+                @if (mayChange()) {
+                  <button class="btn btn-sm btn-quiet" [attr.aria-label]="i18n.t('delete') + ': ' + (i18n.t('app.' + item.app | textKey)) + ' ' + (i18n.t('platform.' + item.platform | textKey))" (click)="askToDelete({ kind: 'version', item })">{{ i18n.t('delete') }}</button>
+                  <button class="btn btn-sm btn-outline-secondary ms-2" [attr.aria-label]="i18n.t('edit') + ': ' + (i18n.t('app.' + item.app | textKey)) + ' ' + (i18n.t('platform.' + item.platform | textKey))" (click)="openVersion(item)">{{ i18n.t('edit') }}</button>
+                }
+              </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  } @else { <app-load-state [error]="versions.error()" (retry)="versions.reload()" /> }
+</section>
+
+<section class="card" id="general">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-4 pb-3">
+    <h2 class="h5 mb-0">{{ i18n.t('generalSettings') }}</h2>
+    @if (mayChange() && settings.hasValue()) { <button class="btn btn-sm btn-primary" (click)="openSetting(null)">{{ i18n.t('addSetting') }}</button> }
+  </div>
+  @if (settings.hasValue()) {
+    @if (settings.value().length === 0) { <p class="text-secondary px-4 pb-4 mb-0">{{ i18n.t('noAppSettings') }}</p> }
+    @else {
+      <div class="table-responsive border-top">
+        <table class="table table-stack stack-pairs align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">{{ i18n.t('settingName') }}</th>
+              <th scope="col">{{ i18n.t('settingValue') }}</th>
+              <th scope="col">{{ i18n.t('settingForApps') }}</th>
+              <th scope="col">{{ i18n.t('on') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of settings.value(); track item.id) {
+              <tr>
+                <td [attr.data-label]="i18n.t('settingName')"><code dir="ltr">{{ item.name }}</code>@if (item.description) { <div class="small text-secondary"><bdi>{{ item.description }}</bdi></div> }</td>
+                <td [attr.data-label]="i18n.t('settingValue')"><bdi class="text-break">{{ item.value ?? '–' }}</bdi></td>
+                <td [attr.data-label]="i18n.t('settingForApps')">{{ i18n.t(item.forApps ? 'yes' : 'no') }}</td>
+                <td [attr.data-label]="i18n.t('on')">
+                  <div class="form-switch"><input type="checkbox" class="form-check-input" [checked]="item.enabled" [disabled]="busy() || !mayChange()" (change)="switchTo(item, $event)" [attr.aria-label]="i18n.t('on') + ': ' + item.name" /></div>
+                </td>
+              <td class="text-nowrap text-end">
+                @if (mayChange()) {
+                  <button class="btn btn-sm btn-quiet" [attr.aria-label]="i18n.t('delete') + ': ' + item.name" (click)="askToDelete({ kind: 'setting', item })">{{ i18n.t('delete') }}</button>
+                  <button class="btn btn-sm btn-outline-secondary ms-2" [attr.aria-label]="i18n.t('edit') + ': ' + item.name" (click)="openSetting(item)">{{ i18n.t('edit') }}</button>
+                }
+              </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  } @else { <app-load-state [error]="settings.error()" (retry)="settings.reload()" /> }
+</section>
+
+<dialog #versionBox aria-labelledby="version-title">
+  <form (ngSubmit)="saveVersion()" novalidate>
+    <div class="vstack gap-3 p-4">
+      <h2 id="version-title" class="h5 mb-0">{{ i18n.t(saved() ? 'editVersion' : 'addVersion') }}</h2>
+      @if (saved()) { <div class="text-secondary">{{ i18n.t('app.' + version().app | textKey) }} · {{ i18n.t('platform.' + version().platform | textKey) }}</div> }
+      @else {
+        <div>
+          <label class="form-label" for="version-app">{{ i18n.t('mobileApp') }}</label>
+          <select id="version-app" name="app" class="form-select" [ngModel]="version().app + ' ' + version().platform" (ngModelChange)="chosen($event)">
+            @for (it of free(); track it.app + it.platform) { <option [value]="it.app + ' ' + it.platform">{{ i18n.t('app.' + it.app | textKey) }} · {{ i18n.t('platform.' + it.platform | textKey) }}</option> }
+          </select>
+        </div>
+      }
+        <div>
+          <label class="form-label" for="version-minimumVersion">{{ i18n.t('minimumVersion') }}</label>
+          <input id="version-minimumVersion" name="minimumVersion" class="form-control" [class.is-invalid]="invalid()['minimumVersion']" [ngModel]="version().minimumVersion" (ngModelChange)="setVersion({ minimumVersion: $event })" dir="ltr" autocomplete="off" />
+          @if (invalid()['minimumVersion']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+          @else { <div class="form-text">{{ i18n.t('minimumVersionHint') }}</div> }
+        </div>
+        <div>
+          <label class="form-label" for="version-latestVersion">{{ i18n.t('latestVersion') }}</label>
+          <input id="version-latestVersion" name="latestVersion" class="form-control" [class.is-invalid]="invalid()['latestVersion']" [ngModel]="version().latestVersion" (ngModelChange)="setVersion({ latestVersion: $event })" dir="ltr" autocomplete="off" />
+          @if (invalid()['latestVersion']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+          @else { <div class="form-text">{{ i18n.t('latestVersionHint') }}</div> }
+        </div>
+        <div>
+          <label class="form-label" for="version-storeUrl">{{ i18n.t('storeUrl') }}</label>
+          <input id="version-storeUrl" name="storeUrl" class="form-control" [class.is-invalid]="invalid()['storeUrl']" [ngModel]="version().storeUrl" (ngModelChange)="setVersion({ storeUrl: $event })" dir="ltr" autocomplete="off" />
+          @if (invalid()['storeUrl']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+        </div>
+      @if (saved(); as it) { @if (it.kind === 'version') { <app-audit-details kind="APP_VERSION" [id]="it.item.id" [version]="it.item" [links]="false" /> } }
+      @if (error()) { <div class="alert alert-danger mb-0" role="alert">{{ error() }}</div> }
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-outline-secondary" (click)="versionBox.close()">{{ i18n.t('cancel') }}</button>
+      <button class="btn btn-primary" [disabled]="busy()">{{ i18n.t('save') }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #settingBox aria-labelledby="setting-title">
+  <form (ngSubmit)="saveSetting()" novalidate>
+    <div class="vstack gap-3 p-4">
+      <h2 id="setting-title" class="h5 mb-0">{{ i18n.t(saved() ? 'editSetting' : 'addSetting') }}</h2>
+      @if (saved()) { <div class="text-secondary">{{ i18n.t('settingName') }}: <code dir="ltr">{{ setting().name }}</code></div> }
+      @else {
+        <div>
+          <label class="form-label" for="setting-name">{{ i18n.t('settingName') }}</label>
+          <input id="setting-name" name="name" class="form-control" [class.is-invalid]="invalid()['name']" [ngModel]="setting().name" (ngModelChange)="setSetting({ name: $event })" dir="ltr" autocomplete="off" />
+          @if (invalid()['name']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+          @else { <div class="form-text">{{ i18n.t('settingNameHint') }}</div> }
+        </div>
+      }
+        <div>
+          <label class="form-label" for="setting-value">{{ i18n.t('settingValue') }}</label>
+          <input id="setting-value" name="value" class="form-control" [class.is-invalid]="invalid()['value']" [ngModel]="setting().value" (ngModelChange)="setSetting({ value: $event })" dir="auto" autocomplete="off" />
+          @if (invalid()['value']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+          @else { <div class="form-text">{{ i18n.t('settingValueHint') }}</div> }
+        </div>
+        <div>
+          <label class="form-label" for="setting-description">{{ i18n.t('settingDescription') }}</label>
+          <input id="setting-description" name="description" class="form-control" [class.is-invalid]="invalid()['description']" [ngModel]="setting().description" (ngModelChange)="setSetting({ description: $event })" dir="auto" autocomplete="off" />
+          @if (invalid()['description']; as text) { <div class="invalid-feedback">{{ text }}</div> }
+        </div>
+        <div>
+          <div class="form-check form-switch mb-0">
+            <input id="setting-enabled" name="enabled" type="checkbox" class="form-check-input" [ngModel]="setting().enabled" (ngModelChange)="setSetting({ enabled: $event })" />
+            <label for="setting-enabled" class="form-check-label">{{ i18n.t('on') }}</label>
+          </div>
+        </div>
+        <div>
+          <div class="form-check form-switch mb-0">
+            <input id="setting-forApps" name="forApps" type="checkbox" class="form-check-input" [ngModel]="setting().forApps" (ngModelChange)="setSetting({ forApps: $event })" />
+            <label for="setting-forApps" class="form-check-label">{{ i18n.t('settingForApps') }}</label>
+          </div>
+          <div class="form-text">{{ i18n.t('settingForAppsHint') }}</div>
+        </div>
+      @if (saved(); as it) { @if (it.kind === 'setting') { <app-audit-details kind="APP_SETTING" [id]="it.item.id" [version]="it.item" [links]="false" /> } }
+      @if (error()) { <div class="alert alert-danger mb-0" role="alert">{{ error() }}</div> }
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-outline-secondary" (click)="settingBox.close()">{{ i18n.t('cancel') }}</button>
+      <button class="btn btn-primary" [disabled]="busy()">{{ i18n.t('save') }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #confirm aria-labelledby="delete-title">
+  <div class="p-4">
+    <h2 id="delete-title" class="h5">{{ i18n.t('deleteQuestion') }}</h2>
+    @if (saved(); as it) {
+      @if (it.kind === 'version') {
+        <p class="fw-medium mb-2">{{ i18n.t('app.' + it.item.app | textKey) }} · {{ i18n.t('platform.' + it.item.platform | textKey) }}</p>
+        <p class="text-secondary mb-0">{{ i18n.t('deleteVersionExplain') }}</p>
+      } @else {
+        <p class="fw-medium mb-2"><bdi dir="ltr">{{ it.item.name }}</bdi></p>
+        <p class="text-secondary mb-0">{{ i18n.t('deleteSettingExplain') }}</p>
+      }
+    }
+  </div>
+  <div class="dialog-footer">
+    <button class="btn btn-outline-secondary" (click)="confirm.close()">{{ i18n.t('cancel') }}</button>
+    <button class="btn btn-danger" [disabled]="busy()" (click)="remove()">{{ i18n.t('delete') }}</button>
+  </div>
+</dialog>

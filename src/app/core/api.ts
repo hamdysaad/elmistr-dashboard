@@ -3,10 +3,10 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { I18n } from './i18n';
 import {
-  AttendanceHistory, Audit, AuditedKind, AuditLogEntry, BaseResponse, Booking, BookingDetails, CatalogEntry, CatalogFilter, CatalogKind,
+  AppSetting, AppVersion, AttendanceHistory, Audit, AuditedKind, AuditLogEntry, BaseResponse, Booking, BookingDetails, CatalogEntry, CatalogFilter, CatalogKind,
   CatalogOption, Center, CenterMedia, CenterOption, CenterStudent, CenterTeacher, Child, ChildDetails, ChildFilter,
   CodeProvider, CodeSettings, CreateCatalogEntry, CreateUser, DeletedKind, DeletedRecord, GroupDetails, GroupFilter,
-  GroupOverview, GroupStudent, ListFilter, Memberships, Money, MoneyFilter, OnlinePayment, OtpChannel, Page, Payment, PaymentGateway, PaymentSettings, PayoutAccount, PayoutAccountDetails, Permission,
+  GroupOverview, GroupStudent, ListFilter, Memberships, Money, MoneyFilter, OnlinePayment, OtpChannel, Page, Parent, Payment, PaymentGateway, PaymentSettings, PayoutAccount, PayoutAccountDetails, Permission,
   PlacesAndPrices, Plan, PlanCode, PlanPeriod, PlanSettings, Refund, Role, RoleName,
   SaveGroup, SaveSlot, Season, SeasonDetails, SeasonOverview, SeasonOwner, SeasonSlot, SessionDetails, SessionFilter, SessionOverview,
   StoreAccount, StorePurchase, StoreSettings, StoreType, Student, StudyGroup, Subscription, TeacherFile, TeacherLocation, TeacherOption, TeacherPlanDetails, TeacherProfile, TeacherSessionFilter, TeachingGroup, TeachingSession, UpdateCatalogEntry,
@@ -54,6 +54,15 @@ export class Api {
 
   allChildren(filter: ChildFilter): Observable<Page<ChildDetails>> {
     return this.get<Page<ChildDetails>>('/api/children', { params: listParams(filter) });
+  }
+
+  /** All of them, or with [own] those of the teacher or center that is signed in. */
+  parents(own: boolean, filter: ListFilter): Observable<Page<Parent>> {
+    return this.get<Page<Parent>>(own ? '/api/me/parents' : '/api/parents', { params: listParams(filter) });
+  }
+
+  parentsOfTeacher(id: string, page: number, search: string): Observable<Page<Parent>> {
+    return this.get<Page<Parent>>(`/api/users/${id}/parents`, { params: listParams({ page, search }) });
   }
 
   child(id: string): Observable<ChildDetails> {
@@ -327,6 +336,40 @@ export class Api {
 
   deleteEntry(kind: CatalogKind, id: string): Observable<void> {
     return this.delete<void>(`/api/${kind}/${id}`);
+  }
+
+  appVersions(): Observable<AppVersion[]> {
+    return this.get<Page<AppVersion>>('/api/app-versions', { params: listParams({ size: 100 }) }).pipe(map((page) => page.items));
+  }
+
+  createAppVersion(version: Omit<AppVersion, 'id'>): Observable<AppVersion> {
+    return this.post<AppVersion>('/api/app-versions', version);
+  }
+
+  /** An empty text removes what was there. */
+  updateAppVersion(id: string, changes: Partial<Omit<AppVersion, 'id' | 'app' | 'platform'>>): Observable<AppVersion> {
+    return this.patch<AppVersion>(`/api/app-versions/${id}`, changes);
+  }
+
+  deleteAppVersion(id: string): Observable<void> {
+    return this.delete<void>(`/api/app-versions/${id}`);
+  }
+
+  appSettings(): Observable<AppSetting[]> {
+    return this.get<Page<AppSetting>>('/api/app-settings', { params: listParams({ size: 100 }) }).pipe(map((page) => page.items));
+  }
+
+  createAppSetting(setting: Omit<AppSetting, 'id'>): Observable<AppSetting> {
+    return this.post<AppSetting>('/api/app-settings', setting);
+  }
+
+  /** An empty text removes what was there. */
+  updateAppSetting(id: string, changes: Partial<Omit<AppSetting, 'id' | 'name'>>): Observable<AppSetting> {
+    return this.patch<AppSetting>(`/api/app-settings/${id}`, changes);
+  }
+
+  deleteAppSetting(id: string): Observable<void> {
+    return this.delete<void>(`/api/app-settings/${id}`);
   }
 
   deleted(kind: DeletedKind, filter: ListFilter): Observable<Page<DeletedRecord>> {

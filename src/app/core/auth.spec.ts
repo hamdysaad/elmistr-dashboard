@@ -83,6 +83,80 @@ describe('Auth', () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  it('stays signed in when the server is busy, limits requests or restarts', async () => {
+    await signIn();
+    for (const status of [429, 408, 500, 502, 503]) {
+      const failed = auth.refresh().catch(() => 'failed');
+      server.expectOne('/api/auth/refresh').flush(null, { status, statusText: 'x' });
+      expect(await failed).toBe('failed');
+      expect(auth.user()).not.toBeNull();
+      expect(sessionStorage.getItem('elmistr.refreshToken')).toBe('refresh-1');
+    }
+  });
+
+  it('tries again when the server cannot be reached while the page loads', async () => {
+    vi.useFakeTimers();
+    try {
+      sessionStorage.setItem('elmistr.refreshToken', 'refresh-1');
+      const restored = auth.restore();
+      server.expectOne('/api/auth/refresh').error(new ProgressEvent('error'));
+      await vi.advanceTimersByTimeAsync(1000);
+      server.expectOne('/api/auth/refresh').flush(null, { status: 502, statusText: 'Bad Gateway' });
+      await vi.advanceTimersByTimeAsync(2000);
+      server.expectOne('/api/auth/refresh').flush(ok(reply(2)));
+      await vi.advanceTimersByTimeAsync(0);
+      await restored;
+      expect(auth.user()).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not try again after a refusal, and gives up at some point without forgetting the session', async () => {
+    vi.useFakeTimers();
+    try {
+      sessionStorage.setItem('elmistr.refreshToken', 'refresh-1');
+      let done = false;
+      void auth.restore().then(() => (done = true));
+      for (let attempt = 0; attempt < 5; attempt++) {
+        expect(done).toBe(false);
+        server.expectOne('/api/auth/refresh').error(new ProgressEvent('error'));
+        await vi.advanceTimersByTimeAsync(8000);
+      }
+      expect(done).toBe(true);
+      expect(sessionStorage.getItem('elmistr.refreshToken')).toBe('refresh-1');
+
+      const refused = auth.restore();
+      server.expectOne('/api/auth/refresh').flush(null, unauthorized);
+      await vi.advanceTimersByTimeAsync(8000);
+      await refused;
+      expect(sessionStorage.length).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('takes over the new token when a copy of this tab renews the one they share', async () => {
+    await signIn();
+    const copy = new BroadcastChannel('elmistr.session');
+    try {
+      copy.postMessage({ old: 'refresh-of-another-tab', accessToken: 'access-8', refreshToken: 'refresh-8' });
+      copy.postMessage({ old: 'refresh-1', accessToken: 'access-9', refreshToken: 'refresh-9' });
+      await vi.waitFor(() => expect(sessionStorage.getItem('elmistr.refreshToken')).toBe('refresh-9'));
+      expect(auth.accessToken).toBe('access-9');
+
+      const heard = new Promise((resolve) => (copy.onmessage = ({ data }) => resolve(data)));
+      const renewed = auth.refresh();
+      const request = server.expectOne('/api/auth/refresh');
+      expect(request.request.body).toEqual({ refreshToken: 'refresh-9' });
+      request.flush(ok(reply(10)));
+      await renewed;
+      expect(await heard).toEqual({ old: 'refresh-9', accessToken: 'access-10', refreshToken: 'refresh-10' });
+    } finally {
+      copy.close();
+    }
+  });
+
   it('lets teachers and centers in, to their own pages', async () => {
     for (const [role, home] of [['TEACHER', '/my-students'], ['CENTER', '/my-center']] as const) {
       const done = auth.signIn('own@b.test', 'password');

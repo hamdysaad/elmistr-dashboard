@@ -54,7 +54,7 @@
                   <div class="d-flex align-items-center gap-3">
                     <app-avatar [name]="user.fullName" />
                     <div>
-                      <div class="fw-medium"><a class="row-link" [routerLink]="['/users', user.id]"><bdi>{{ user.fullName || i18n.t('notSignedUp') }}</bdi></a>@if (auth.isMe(user)) {<span class="text-secondary fw-normal">&ngsp;({{ i18n.t('you') }})</span>}</div>
+                      <div class="fw-medium"><a class="row-link" [routerLink]="['/users', user.id]"><bdi>{{ user.fullName || i18n.t(user.invited ? 'notSignedUp' : 'noName') }}</bdi></a>@if (auth.isMe(user)) {<span class="text-secondary fw-normal">&ngsp;({{ i18n.t('you') }})</span>}</div>
                       @if (user.phone) { <div class="small text-secondary"><bdi dir="ltr">{{ user.phone }}</bdi></div> }
                       @if (user.email) { <div class="small text-secondary"><bdi>{{ user.email }}</bdi></div> }
                     </div>

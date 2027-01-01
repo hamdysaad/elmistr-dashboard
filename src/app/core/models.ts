@@ -30,6 +30,7 @@ export const PERMISSION_GROUPS = [
   { name: 'subjects', permissions: ['SUBJECT_READ', 'SUBJECT_CREATE', 'SUBJECT_UPDATE', 'SUBJECT_DELETE'] },
   { name: 'rolesAndPermissions', permissions: ['ROLE_READ', 'ROLE_UPDATE', 'AUDIT_READ', 'RECORD_RESTORE'] },
   { name: 'otp', permissions: ['CODE_PROVIDER_READ', 'CODE_PROVIDER_UPDATE'] },
+  { name: 'appsAndGeneral', permissions: ['APP_CONFIG_READ', 'APP_CONFIG_UPDATE'] },
   { name: 'plansAndPayments', permissions: ['BOOKING_READ', 'BOOKING_UPDATE', 'PLAN_READ', 'PLAN_UPDATE', 'PAYMENT_GATEWAY_READ', 'PAYMENT_GATEWAY_UPDATE', 'PAYOUT_ACCOUNT_READ', 'PAYOUT_ACCOUNT_UPDATE'] },
   {
     name: 'ownData',
@@ -402,6 +403,46 @@ export interface ChildFilter extends ListFilter {
   grade: string;
 }
 
+/** A user with children. How to reach them is only for admins, and is null for a teacher or center. */
+export interface Parent {
+  id: string;
+  /** Null until they sign up, and until they fill in a child whom this teacher added. */
+  fullName: string | null;
+  relation: User['relation'];
+  phone: string | null;
+  email: string | null;
+  status: User['status'] | null;
+  invited: boolean | null;
+  /** Of a teacher or center, only those who learn there. */
+  children: { id: string; fullName: string; grade: string }[];
+}
+
+export const APPS = ['USER', 'TEACHER'] as const;
+/** `USER` is the app of the parents. */
+export type MobileApp = (typeof APPS)[number];
+export const PLATFORMS = ['ANDROID', 'IOS'] as const;
+
+/** Anything older than the minimum has to update, and anything older than the latest is asked to. */
+export interface AppVersion {
+  id: string;
+  app: MobileApp;
+  platform: (typeof PLATFORMS)[number];
+  minimumVersion: string;
+  latestVersion: string;
+  storeUrl: string | null;
+}
+
+/** A switch or short text that changes without a new version of anything. */
+export interface AppSetting {
+  id: string;
+  name: string;
+  enabled: boolean;
+  value: string | null;
+  description: string | null;
+  /** The apps get it, so everyone can read it. */
+  forApps: boolean;
+}
+
 /** Lists that admins manage. The names are also the API paths. */
 export type CatalogKind = 'grades' | 'subjects';
 
@@ -430,7 +471,7 @@ export interface Role {
   permissions: Permission[];
 }
 
-export type AuditedKind = 'USER' | 'CHILD' | 'CENTER' | 'GRADE' | 'SUBJECT' | 'ROLE';
+export type AuditedKind = 'USER' | 'CHILD' | 'CENTER' | 'GRADE' | 'SUBJECT' | 'ROLE' | 'APP_VERSION' | 'APP_SETTING';
 
 /** Without a person, nobody was signed in or it is from before this was recorded. */
 export interface Audit {

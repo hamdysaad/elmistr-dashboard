@@ -4,7 +4,7 @@
   <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div class="d-flex align-items-center gap-3">
       <app-avatar [name]="user.fullName" />
-      <h1 class="h3 mb-0"><bdi>{{ user.fullName || i18n.t('notSignedUp') }}</bdi></h1>
+      <h1 class="h3 mb-0"><bdi>{{ user.fullName || i18n.t(user.invited ? 'notSignedUp' : 'noName') }}</bdi></h1>
       @let shownStatus = user.invited && user.status === 'ACTIVE' ? 'INVITED' : user.status;
       <span class="status" [attr.data-status]="shownStatus">{{ i18n.t('status.' + shownStatus | textKey) }}</span>
     </div>
@@ -178,6 +178,7 @@
     @if (user.roles.includes('TEACHER')) { <app-sessions-card [teacherId]="user.id" /> }
 
     @if (user.roles.includes('TEACHER') && auth.can('MEMBERSHIP_READ')) { <app-students-card of="users" [id]="user.id" /> }
+    @if (user.roles.includes('TEACHER') && auth.can('MEMBERSHIP_READ') && auth.can('CHILD_READ')) { <app-parents-card [teacherId]="user.id" [grades]="grades()" /> }
 
     @if (user.roles.includes('USER') && auth.can('CHILD_READ')) {
       <section class="card">

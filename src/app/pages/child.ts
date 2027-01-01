@@ -45,11 +45,11 @@ import { StudyGroupsCard } from './study-groups-card';
         </section>
         <section class="card p-4">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <h2 class="h5 mb-0">{{ i18n.t('role.USER') }}</h2>
+            <h2 class="h5 mb-0">{{ i18n.t('parent') }}</h2>
             <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/users', user.id]">{{ i18n.t('openUser') }}</a>
           </div>
           <dl class="details">
-            <div><dt>{{ i18n.t('name') }}</dt><dd><bdi>{{ user.fullName || i18n.t('notSignedUp') }}</bdi></dd></div>
+            <div><dt>{{ i18n.t('name') }}</dt><dd><bdi>{{ user.fullName || i18n.t(user.invited ? 'notSignedUp' : 'noName') }}</bdi></dd></div>
             <div><dt>{{ i18n.t('relation') }}</dt><dd>{{ user.relation ? i18n.t('relation.' + user.relation | textKey) : '–' }}</dd></div>
             <div><dt>{{ i18n.t('phone') }}</dt><dd><bdi dir="ltr">{{ user.phone ?? '–' }}</bdi></dd></div>
             <div><dt>{{ i18n.t('email') }}</dt><dd><bdi>{{ user.email ?? '–' }}</bdi></dd></div>

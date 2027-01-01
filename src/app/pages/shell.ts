@@ -12,6 +12,7 @@ const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permiss
   { name: 'otp', link: '/settings/otp', icon: 'bi-key', permission: 'CODE_PROVIDER_READ' },
   { name: 'plans', link: '/settings/plans', icon: 'bi-layers', permission: 'PLAN_READ' },
   { name: 'paymentGateways', link: '/settings/payments', icon: 'bi-credit-card', permission: 'PAYMENT_GATEWAY_READ' },
+  { name: 'appsAndGeneral', link: '/settings/apps', icon: 'bi-phone', permission: 'APP_CONFIG_READ' },
 ];
 
 @Component({
@@ -35,6 +36,7 @@ const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permiss
               <a routerLink="/teachers-map" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ i18n.t('teachersMap') }}</a>
             }
             @if (auth.can('CHILD_READ')) {
+              <a routerLink="/parents" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-person-hearts" aria-hidden="true"></i>{{ i18n.t('parents') }}</a>
               <a routerLink="/children" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-backpack2" aria-hidden="true"></i>{{ i18n.t('children') }}</a>
             }
             @if (auth.can('CENTER_READ')) {
@@ -87,6 +89,7 @@ const SETTINGS: { name: TextKey; link: string; icon: string; permission: Permiss
             }
             @if (auth.can('MY_STUDENTS_READ')) {
               <a routerLink="/my-students" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-people" aria-hidden="true"></i>{{ i18n.t('myStudents') }}</a>
+              <a routerLink="/my-parents" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-person-hearts" aria-hidden="true"></i>{{ i18n.t('myParents') }}</a>
             }
             <a routerLink="/account" routerLinkActive="active" ariaCurrentWhenActive="page"><i class="bi bi-person-gear" aria-hidden="true"></i>{{ i18n.t('myAccount') }}</a>
           </nav>

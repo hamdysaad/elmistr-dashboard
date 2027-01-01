@@ -39,7 +39,7 @@ import { StudyGroupsCard } from './study-groups-card';
               <div><dt>{{ i18n.t('school') }}</dt><dd><bdi>{{ student.school ?? '–' }}</bdi></dd></div>
             }
             @if (student.managedBy) {
-              <div><dt>{{ i18n.t('managedBy') }}</dt><dd><bdi>{{ student.managedBy }}</bdi>@if (student.relation) { <div class="small text-secondary">{{ i18n.t('relation.' + student.relation | textKey) }}</div> }</dd></div>
+              <div><dt>{{ i18n.t('parent') }}</dt><dd><bdi>{{ student.managedBy }}</bdi>@if (student.relation) { <div class="small text-secondary">{{ i18n.t('relation.' + student.relation | textKey) }}</div> }</dd></div>
             }
           </dl>
         </section>

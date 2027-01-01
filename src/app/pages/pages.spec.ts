@@ -10,6 +10,7 @@ import { GoogleMaps, Maps } from '../core/google-maps';
 import { I18n } from '../core/i18n';
 import { visiblePages } from '../core/pager';
 import { BaseResponse, Permission, User } from '../core/models';
+import { AppConfigSettingsPage } from './app-config-settings';
 import { BookingsPage } from './bookings';
 import { CatalogPage } from './catalog';
 import { CentersPage } from './centers';
@@ -22,6 +23,7 @@ import { MySeasonsPage } from './my-seasons';
 import { MyStudentPage } from './my-student';
 import { MyTeacherPage } from './my-teacher';
 import { OtpSettingsPage } from './otp-settings';
+import { ParentsPage } from './parents';
 import { PaymentSettingsPage } from './payment-settings';
 import { OnlinePaymentsPage } from './online-payments';
 import { PaymentsPage } from './payments';
@@ -77,6 +79,8 @@ describe('Management pages', () => {
             { path: 'my-teachers/:id', component: MyTeacherPage },
             { path: 'my-students/:kind/:id', component: MyStudentPage },
             { path: 'children/:id', component: ChildPage },
+            { path: 'parents', component: ParentsPage },
+            { path: 'my-parents', component: ParentsPage, data: { own: true } },
             { path: 'deleted', component: DeletedPage },
             { path: 'bookings', component: BookingsPage },
             { path: 'payments', component: PaymentsPage },
@@ -84,6 +88,7 @@ describe('Management pages', () => {
             { path: 'payout-accounts', component: PayoutAccountsPage },
             { path: 'subscriptions', component: SubscriptionsPage },
             { path: 'store-purchases', component: StorePurchasesPage },
+            { path: 'settings/apps', component: AppConfigSettingsPage },
             { path: 'settings/otp', component: OtpSettingsPage },
             { path: 'settings/payments', component: PaymentSettingsPage },
             { path: 'settings/plans', component: PlanSettingsPage },
@@ -896,6 +901,92 @@ describe('Management pages', () => {
     expect(card().textContent).toContain('No sessions yet.');
   });
 
+  describe('parents', () => {
+    const hoda = {
+      id: '01a2c40f-0000-7000-8000-000000000002', fullName: 'Hoda Hisham' as string | null, relation: 'MOTHER', phone: '+201001110002' as string | null, email: null, status: 'ACTIVE' as string | null, invited: false as boolean | null,
+      children: [{ id: '01a2c40f-0000-7000-8000-000000000009', fullName: 'Yara Hisham', grade: 'PREP_3' }, { id: '01a2c40f-0000-7000-8000-000000000010', fullName: 'Ziad Hisham', grade: 'PREP_2' }],
+    };
+    const pageOf = (items: object[]) => ({ items, page: 0, size: 20, totalItems: items.length, totalPages: 1 });
+    const links = (root: Element) => [...root.querySelectorAll('tbody a')].map((it) => it.getAttribute('href'));
+    const signInAs = (role: string, ...permissions: Permission[]) =>
+      TestBed.inject(Auth).user.set({ id: '01a2c40f-0000-7000-8000-000000000001', roles: [role], permissions } as unknown as User);
+
+    it('lists all of them with their children for an admin', async () => {
+      signInAs('ADMIN', 'USER_READ', 'CHILD_READ');
+      await harness.navigateByUrl('/parents?q=hoda');
+      expect(server.match((it) => it.url === '/api/parents').map((it) => (it.flush(ok(pageOf([hoda, { ...hoda, id: '3', fullName: null, invited: true, children: [] }, { ...hoda, id: '4', fullName: null, children: [] }]))), it.request.params.toString()))).toEqual(['size=10&search=hoda']);
+      await settle();
+      harness.detectChanges();
+      expect(links(harness.routeNativeElement!)).toEqual([`/users/${hoda.id}`, `/children/${hoda.children[0].id}`, `/children/${hoda.children[1].id}`, '/users/3', '/users/4']);
+      // One who signed up in the old app without a name is not waiting for anything.
+      expect([...harness.routeNativeElement!.querySelectorAll('tbody tr')].slice(1).map((it) => it.textContent!.match(/Not signed up yet|No name yet/)![0])).toEqual(['Not signed up yet', 'No name yet']);
+      expect(text()).toContain('+201001110002');
+      expect(text()).toContain('Not signed up yet');
+      expect(text()).toContain('Invited');
+    });
+
+    it('shows a teacher those of their students, without phone numbers or links', async () => {
+      signInAs('TEACHER', 'MY_STUDENTS_READ');
+      await harness.navigateByUrl('/my-parents');
+      const own = { ...hoda, phone: null, status: null, invited: null };
+      await reply('/api/me/parents', pageOf([own, { ...own, id: '3', fullName: null, relation: null }]));
+      expect(text()).toContain('Hoda Hisham');
+      expect(text()).toContain('Yara Hisham');
+      expect(text()).toContain('No name yet');
+      expect([...harness.routeNativeElement!.querySelectorAll('th')].map((it) => it.textContent)).toEqual(['Parent', 'Children']);
+      expect(links(harness.routeNativeElement!)).toEqual([]);
+
+      signInAs('CENTER', 'MY_STUDENTS_READ');
+      harness.detectChanges();
+      expect(links(harness.routeNativeElement!)[0]).toBe(`/my-students/CHILD/${hoda.children[0].id}`);
+    });
+
+    it('shows an admin those of a teacher, and searches them', async () => {
+      await openTeacher('USER_READ', 'MEMBERSHIP_READ', 'CHILD_READ');
+      await reply(`/api/users/${teacher.id}/parents`, pageOf([hoda]));
+      const card = harness.routeNativeElement!.querySelector('app-parents-card')!;
+      expect(card.querySelector('h2')!.textContent).toContain('· 1');
+      expect(links(card)[0]).toBe(`/users/${hoda.id}`);
+      const search = card.querySelector<HTMLInputElement>('input[type=search]')!;
+      search.value = ' nobody ';
+      search.dispatchEvent(new Event('input'));
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      harness.detectChanges();
+      const request = server.expectOne((it) => it.url === `/api/users/${teacher.id}/parents`);
+      expect(request.request.params.get('search')).toBe('nobody');
+      request.flush(ok(pageOf([])));
+      await settle();
+      harness.detectChanges();
+      expect(card.textContent).toContain('Nothing matches');
+    });
+
+    it('does not ask for those of a teacher without permission', async () => {
+      await openTeacher('USER_READ', 'MEMBERSHIP_READ');
+      expect(harness.routeNativeElement!.querySelector('app-parents-card')).toBeNull();
+    });
+
+    it('shows the parent on the page of a child', async () => {
+      signInAs('ADMIN', 'USER_READ', 'CHILD_READ');
+      await harness.navigateByUrl(`/children/${hoda.children[0].id}`);
+      const { children: _, ...user } = hoda;
+      await reply(`/api/children/${hoda.children[0].id}`, { id: hoda.children[0].id, firstName: 'Yara', lastName: 'Hisham', grade: 'PREP_3', schoolType: null, school: null, createdAt: null, updatedAt: null, user });
+      const section = [...harness.routeNativeElement!.querySelectorAll('section')].find((it) => it.querySelector('h2')!.textContent === 'Parent')!;
+      expect(section.textContent).toContain('Hoda Hisham');
+      expect(section.textContent).toContain('+201001110002');
+      expect(section.querySelector('a')!.getAttribute('href')).toBe(`/users/${hoda.id}`);
+    });
+
+    it('has them in the menu of admins, teachers and centers', async () => {
+      await harness.navigateByUrl('/shell');
+      const menu = () => [...harness.routeNativeElement!.querySelectorAll('nav a')].map((it) => it.getAttribute('href'));
+      for (const [role, permission, link] of [['ADMIN', 'CHILD_READ', '/parents'], ['TEACHER', 'MY_STUDENTS_READ', '/my-parents'], ['CENTER', 'MY_STUDENTS_READ', '/my-parents']] as const) {
+        signInAs(role, permission);
+        harness.detectChanges();
+        expect(menu().filter((it) => it?.includes('parents'))).toEqual([link]);
+      }
+    });
+  });
+
   it('explains an invited parent, who has no name yet', async () => {
     TestBed.inject(Auth).user.set({ id: '01a2c40f-0000-7000-8000-000000000001', roles: ['ADMIN'], permissions: ['USER_READ', 'CHILD_READ'] } as unknown as User);
     await harness.navigateByUrl('/users/01a2c40f-0000-7000-8000-000000000007');
@@ -989,6 +1080,104 @@ describe('Management pages', () => {
     await harness.navigateByUrl('/settings/otp');
     await reply('/api/code-providers', codeSettings);
   }
+
+  describe('app versions and general settings', () => {
+    const android = { id: '01a2c40f-0000-7000-8000-000000000021', app: 'USER', platform: 'ANDROID', minimumVersion: '1.2.0', latestVersion: '1.10.0', storeUrl: 'https://example.com/app' };
+    const maintenance = { id: '01a2c40f-0000-7000-8000-000000000022', name: 'maintenance', enabled: false, value: null, description: 'Closes the apps', forApps: true };
+    const list = (items: object[]) => ({ items, page: 0, size: 100, totalItems: items.length, totalPages: 1 });
+    const page = () => harness.routeNativeElement!;
+    const press = (root: Element, name: string) => {
+      [...root.querySelectorAll('button')].find((it) => it.textContent!.trim() === name)!.click();
+      harness.detectChanges();
+    };
+    const type = (id: string, value: string) => {
+      const input = page().querySelector<HTMLInputElement>('#' + id)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const load = async (versions: object[] = [android], settings: object[] = [maintenance]) => {
+      await settle();
+      harness.detectChanges();
+      await reply('/api/app-versions', list(versions));
+      await reply('/api/app-settings', list(settings));
+    };
+    const open = async (...permissions: Permission[]) => {
+      TestBed.inject(Auth).user.set({ id: '01a2c40f-0000-7000-8000-000000000001', roles: ['ADMIN'], permissions } as unknown as User);
+      await harness.navigateByUrl('/settings/apps');
+      await load();
+    };
+
+    it('adds, changes and deletes a version', async () => {
+      await open('APP_CONFIG_READ', 'APP_CONFIG_UPDATE');
+      const card = page().querySelector('#versions')!;
+      expect(card.textContent).toMatch(/Parent app\s*Android\s*1\.2\.0\s*1\.10\.0/);
+      press(card, 'Add version');
+      await settle();
+      // Parents on Android have one already.
+      expect([...page().querySelectorAll('#version-app option')].map((it) => it.textContent)).toEqual(['Parent app · iPhone', 'Teacher app · Android', 'Teacher app · iPhone']);
+      const select = page().querySelector<HTMLSelectElement>('#version-app')!;
+      select.value = 'TEACHER IOS';
+      select.dispatchEvent(new Event('change'));
+      type('version-minimumVersion', 'x');
+      type('version-latestVersion', '2.0');
+      const save = () => page().querySelectorAll('form')[0].dispatchEvent(new Event('submit'));
+      save();
+      const refused = server.expectOne({ method: 'POST', url: '/api/app-versions' });
+      expect(refused.request.body).toEqual({ app: 'TEACHER', platform: 'IOS', minimumVersion: 'x', latestVersion: '2.0', storeUrl: '' });
+      refused.flush({ success: false, code: 'VALIDATION_FAILED', message: 'Check the fields', data: null, errors: { minimumVersion: 'Like 1.4.0' } }, { status: 400, statusText: 'Bad Request' });
+      await settle();
+      harness.detectChanges();
+      expect(page().querySelector('.invalid-feedback')!.textContent).toBe('Like 1.4.0');
+      type('version-minimumVersion', '1.0');
+      save();
+      server.expectOne({ method: 'POST', url: '/api/app-versions' }).flush(ok(android));
+      await load();
+
+      press(card, 'Edit');
+      type('version-storeUrl', '');
+      save();
+      const changed = server.expectOne({ method: 'PATCH', url: `/api/app-versions/${android.id}` });
+      expect(changed.request.body).toEqual({ minimumVersion: '1.2.0', latestVersion: '1.10.0', storeUrl: '' });
+      changed.flush(ok(android));
+      await load();
+
+      press(card, 'Delete');
+      press(page().querySelectorAll('dialog')[2], 'Delete');
+      server.expectOne({ method: 'DELETE', url: `/api/app-versions/${android.id}` }).flush(ok(null));
+      await load([], [maintenance]);
+      expect(card.textContent).toContain('No versions yet');
+    });
+
+    it('adds, switches and deletes a setting', async () => {
+      await open('APP_CONFIG_READ', 'APP_CONFIG_UPDATE');
+      const card = page().querySelector('#general')!;
+      press(card, 'Add setting');
+      type('setting-name', ' supportPhone ');
+      type('setting-value', '0100');
+      page().querySelector<HTMLInputElement>('#setting-forApps')!.click();
+      page().querySelectorAll('form')[1].dispatchEvent(new Event('submit'));
+      const added = server.expectOne({ method: 'POST', url: '/api/app-settings' });
+      expect(added.request.body).toEqual({ name: 'supportPhone', enabled: true, value: '0100', description: '', forApps: true });
+      added.flush(ok(maintenance));
+      await load();
+      card.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+      const switched = server.expectOne({ method: 'PATCH', url: `/api/app-settings/${maintenance.id}` });
+      expect(switched.request.body).toEqual({ enabled: true });
+      switched.flush(ok(maintenance));
+      await load();
+      press(card, 'Delete');
+      press(page().querySelectorAll('dialog')[2], 'Delete');
+      server.expectOne({ method: 'DELETE', url: `/api/app-settings/${maintenance.id}` }).flush(ok(null));
+      await load([android], []);
+      expect(card.textContent).toContain('No settings yet');
+    });
+
+    it('only shows them to an admin who may not change them', async () => {
+      await open('APP_CONFIG_READ');
+      expect(page().querySelectorAll('section button')).toHaveLength(0);
+      expect(page().querySelector<HTMLInputElement>('#general input')!.disabled).toBe(true);
+    });
+  });
 
   it('keeps the settings in a menu that opens, for those who may see one', async () => {
     const asAdmin = (...permissions: Permission[]) => TestBed.inject(Auth).user.set({ id: '01a2c40f-0000-7000-8000-000000000001', roles: ['ADMIN'], permissions } as unknown as User);
