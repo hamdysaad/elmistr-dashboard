@@ -10,7 +10,7 @@ import { Pager } from '../core/pager';
 import { TextKeyPipe } from '../core/text-key.pipe';
 import { BookingDialog } from './booking-dialog';
 
-/** What parents booked with all teachers, or with the teacher who is signed in. Teachers answer and mark payments in the app. */
+/** What parents booked with all teachers, or with the teacher who is signed in. A teacher can also answer them and mark cash. */
 @Component({
   selector: 'app-bookings',
   imports: [BookingDialog, LoadState, Pager, RouterLink, TextKeyPipe],
@@ -65,7 +65,7 @@ import { BookingDialog } from './booking-dialog';
                   <tr>
                     <td><button class="btn btn-link p-0 fw-medium text-start" (click)="dialog.open(it.id)"><bdi>{{ it.student.fullName }}</bdi></button><div class="small text-secondary">{{ i18n.date(it.createdAt) }}</div></td>
                     @if (!mine()) { <td [attr.data-label]="i18n.t('role.TEACHER')"><a [routerLink]="['/users', it.teacher.id]"><bdi>{{ it.teacher.fullName }}</bdi></a></td> }
-                    <td [attr.data-label]="i18n.t('parent')">@if (mine()) { <bdi>{{ it.parent.fullName }}</bdi> } @else { <a [routerLink]="['/users', it.parent.id]"><bdi>{{ it.parent.fullName }}</bdi></a> }</td>
+                    <td [attr.data-label]="i18n.t('parent')">@if (mine()) { <bdi>{{ it.parent.fullName || i18n.t('noName') }}</bdi> } @else { <a [routerLink]="['/users', it.parent.id]"><bdi>{{ it.parent.fullName || i18n.t('noName') }}</bdi></a> }</td>
                     <td [attr.data-label]="i18n.t('group')">@if (it.group; as group) { <bdi>{{ group.name }}</bdi> } @else { {{ i18n.t('groupNotChosen') }} }<div class="small text-secondary">{{ i18n.t('length.' + it.length | textKey) }}</div></td>
                     <td class="text-nowrap" [attr.data-label]="i18n.t('total')">{{ i18n.number(it.total) }} {{ i18n.t('egp') }}<div class="small text-secondary">{{ it.sessions }} × {{ i18n.number(it.price) }}</div></td>
                     <td class="text-nowrap" [attr.data-label]="i18n.t('paidAmount')">{{ i18n.number(it.paid) }} {{ i18n.t('egp') }}@if (it.late) { <div class="small text-danger">{{ i18n.t('payment.LATE') }}</div> }</td>
@@ -80,7 +80,7 @@ import { BookingDialog } from './booking-dialog';
         }
       } @else { <app-load-state /> }
     </div>
-    <app-booking-dialog #dialog [mine]="mine()" />
+    <app-booking-dialog #dialog [mine]="mine()" (changed)="bookings.reload()" />
   `,
 })
 export class BookingsPage extends ListPage {

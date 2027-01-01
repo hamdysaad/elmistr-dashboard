@@ -1487,6 +1487,125 @@ describe('Management pages', () => {
     expect(harness.routeNativeElement!.querySelector('a')).toBeNull();
   });
 
+  describe('answering bookings', () => {
+    const due = { ...payment, status: 'LATE', paidAt: null, markedBy: null };
+    const waiting = { ...booking, status: 'WAITING', firstDate: null, lastDate: null };
+    const url = '/api/me/teacher/bookings';
+    const box = () => harness.routeNativeElement!.querySelector('app-booking-dialog')!;
+    const names = () => [...box().querySelectorAll('button')].map((it) => it.textContent!.trim());
+    const press = async (name: string) => {
+      [...box().querySelectorAll('button')].find((it) => it.textContent!.trim() === name)!.click();
+      harness.detectChanges();
+      await settle();
+      harness.detectChanges();
+    };
+    const open = async (shown: object, payments: object[] = [], ...permissions: Permission[]) => {
+      TestBed.inject(Auth).user.set({ id: 't1', roles: ['TEACHER'], permissions: ['MY_EARNINGS_READ', ...permissions] } as unknown as User);
+      await harness.navigateByUrl('/teaching/bookings');
+      await flush(url, page(shown));
+      harness.routeNativeElement!.querySelector<HTMLButtonElement>('tbody button')!.click();
+      harness.detectChanges();
+      await flush(`${url}/b1`, { booking: shown, payments, refunds: [], unusedSessions: 0 });
+    };
+    /** Answers the change, and expects that the list loads again. */
+    const answer = async (method: string, path: string, body: unknown, result: object) => {
+      const sent = server.expectOne({ method, url: `/api/me/teacher/${path}` });
+      expect(sent.request.body).toEqual(body);
+      sent.flush(ok(result));
+      await settle();
+      harness.detectChanges();
+      await settle();
+      await flush(url, page(booking));
+    };
+
+    it('accepts one for a group after asking', async () => {
+      await open(waiting, [], 'MY_EARNINGS_UPDATE');
+      expect(names()).toEqual(['Close', 'Decline', 'Accept']);
+      await press('Accept');
+      expect(box().textContent).toContain('The student joins the group');
+      server.expectNone({ method: 'POST' });
+      await press('Accept');
+      await answer('POST', 'bookings/b1/accept', { groupId: null }, { booking: { ...booking, status: 'ACCEPTED' }, payments: [due], refunds: [], unusedSessions: 0 });
+      expect(box().textContent).toContain('Accepted, not paid');
+      expect(names()).toEqual(['Mark as paid in cash', 'Close']);
+    });
+
+    it('accepts free times only with a group that has exactly these', async () => {
+      const slot = (id: string) => ({ id, weekday: 'SUNDAY', onlyOn: null, startTime: '17:00', minutes: 90 });
+      const group = (id: string, place: string, ...slots: string[]) => ({ group: { id, name: 'Group ' + id, place, slots: slots.map(slot), studentCount: 1, seats: 8 } });
+      const asked = { ...waiting, group: null, slots: [slot('s1'), slot('s2')] };
+      await open(asked, [], 'MY_EARNINGS_UPDATE');
+      await press('Accept');
+      const params = await flush('/api/me/teacher/groups', page(group('1', 'CENTER', 's1'), group('2', 'STUDENT_HOME', 's1', 's2'), group('3', 'CENTER', 's2', 's1')));
+      expect([params.get('grade'), params.get('status')]).toEqual(['PREP_3', 'OPEN']);
+      expect([...box().querySelectorAll('#booking-group option')].map((it) => it.textContent)).toEqual(['Group 3 (1 of 8)']);
+      await press('Accept');
+      const sent = server.expectOne({ method: 'POST', url: `${url}/b1/accept` });
+      expect(sent.request.body).toEqual({ groupId: '3' });
+      sent.flush({ success: false, code: 'GROUP_FULL', message: 'The group is full', data: null, errors: {} }, { status: 409, statusText: 'Conflict' });
+      await settle();
+      harness.detectChanges();
+      expect(box().querySelector('[role=alert]')!.textContent).toBe('The group is full');
+      // It loads again, and can still be answered.
+      await flush(url, page(asked));
+      await flush(`${url}/b1`, { booking: { ...asked }, payments: [], refunds: [], unusedSessions: 0 });
+      expect(box().querySelector('[role=alert]')!.textContent).toBe('The group is full');
+      await settle();
+      await flush('/api/me/teacher/groups', page(group('1', 'CENTER', 's1')));
+      expect(box().textContent).toContain('First make a group');
+      expect([...box().querySelectorAll<HTMLButtonElement>('.dialog-footer button')].at(-1)!.disabled).toBe(true);
+    });
+
+    it('shows what became of one that was closed meanwhile', async () => {
+      await open(waiting, [], 'MY_EARNINGS_UPDATE');
+      await press('Accept');
+      await press('Accept');
+      server.expectOne({ method: 'POST', url: `${url}/b1/accept` }).flush({ success: false, code: 'BOOKING_NOT_WAITING', message: 'Already closed', data: null, errors: {} }, { status: 409, statusText: 'Conflict' });
+      await settle();
+      harness.detectChanges();
+      const cancelled = { ...waiting, status: 'CANCELLED' };
+      await flush(url, page(cancelled));
+      await flush(`${url}/b1`, { booking: cancelled, payments: [], refunds: [], unusedSessions: 0 });
+      expect(box().textContent).toContain('Cancelled');
+      expect(box().querySelector('[role=alert]')!.textContent).toBe('Already closed');
+      expect(names()).toEqual(['Close']);
+    });
+
+    it('declines one with a reason and a message', async () => {
+      await open(waiting, [], 'MY_EARNINGS_UPDATE');
+      await press('Decline');
+      const reason = box().querySelector<HTMLSelectElement>('#decline-reason')!;
+      reason.value = 'TOO_FAR';
+      reason.dispatchEvent(new Event('change'));
+      const message = box().querySelector<HTMLTextAreaElement>('#decline-message')!;
+      message.value = 'Sorry';
+      message.dispatchEvent(new Event('input'));
+      await press('Decline');
+      await answer('POST', 'bookings/b1/decline', { reason: 'TOO_FAR', message: 'Sorry' }, { booking: { ...waiting, status: 'DECLINED', declineReason: 'TOO_FAR' }, payments: [], refunds: [], unusedSessions: 0 });
+      expect(names()).toEqual(['Close']);
+    });
+
+    it('marks cash as paid and undoes it, but not what came online', async () => {
+      const online = { ...payment, id: 'y2', method: 'ONLINE' };
+      await open(booking, [due, online, { ...payment, id: 'y3', status: 'NO_CHARGE' }], 'MY_EARNINGS_UPDATE');
+      expect(names()).toEqual(['Mark as paid in cash', 'Close']);
+      await press('Mark as paid in cash');
+      await answer('POST', 'payments/y1/paid', null, { booking, payments: [payment, online], refunds: [], unusedSessions: 0 });
+      expect(names()).toEqual(['Undo', 'Close']);
+      await press('Undo');
+      await answer('DELETE', 'payments/y1/paid', null, { booking: { ...booking, status: 'ENDED' }, payments: [payment], refunds: [], unusedSessions: 0 });
+      // After the student has left, the refund counts on it.
+      expect(names()).toEqual(['Close']);
+    });
+
+    it('offers none of it without permission', async () => {
+      await open({ ...waiting, parent: { id: 'p1', fullName: '' } }, [due]);
+      expect(names()).toEqual(['Close']);
+      // In the list and in the booking.
+      expect(shownText().match(/No name yet/g)).toHaveLength(2);
+    });
+  });
+
   it('lists all payments, and refunds in the other tab', async () => {
     signInAs('BOOKING_READ');
     await harness.navigateByUrl('/payments?from=2027-01-01&status=PAID');

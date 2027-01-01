@@ -866,6 +866,8 @@ export interface PayoutAccountDetails extends PayoutAccount {
   number: string | null;
 }
 
+export const DECLINE_REASONS = ['FULL', 'TOO_FAR', 'OTHER_GRADE', 'NO_NEW_STUDENTS', 'OTHER'] as const;
+
 export interface BookingDetails {
   booking: Booking;
   payments: Payment[];

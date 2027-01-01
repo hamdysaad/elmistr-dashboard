@@ -495,6 +495,21 @@ export class Api {
     return this.get<BookingDetails>(`${mine ? MY_TEACHING : '/api'}/bookings/${id}`);
   }
 
+  /** With a [groupId] when the parent asked for free times. This and those below are for the teacher of the booking. */
+  acceptBooking(id: string, groupId: string | null): Observable<BookingDetails> {
+    return this.post<BookingDetails>(`${MY_TEACHING}/bookings/${id}/accept`, { groupId });
+  }
+
+  declineBooking(id: string, answer: { reason: string; message: string }): Observable<BookingDetails> {
+    return this.post<BookingDetails>(`${MY_TEACHING}/bookings/${id}/decline`, answer);
+  }
+
+  /** The cash arrived, or it was marked by mistake. */
+  markPaid(paymentId: string, paid: boolean): Observable<BookingDetails> {
+    const url = `${MY_TEACHING}/payments/${paymentId}/paid`;
+    return paid ? this.post<BookingDetails>(url, null) : this.delete<BookingDetails>(url);
+  }
+
   payments(filter: MoneyFilter): Observable<Page<Payment>> {
     return this.get<Page<Payment>>('/api/payments', { params: listParams(filter) });
   }
