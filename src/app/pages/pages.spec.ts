@@ -443,7 +443,7 @@ describe('Management pages', () => {
 
     await openTeacher('USER_READ');
     await reply(`/api/users/${teacherId}/sessions`, page);
-    expect(words()).toMatch(/Prep 3 B\s*5 Jan 2026\s*5:00 pm\s*2 of 3\s*Ended/i);
+    expect(words()).toMatch(/Prep 3 B\s*PREP_3\s*5 Jan 2026\s*5:00 pm\s*2 of 3\s*Ended/i);
     // Without permission to see who learns with whom, there are only the numbers.
     expect(card().querySelector('tbody button')).toBeNull();
 
@@ -525,9 +525,9 @@ describe('Management pages', () => {
       const student = { kind: 'CHILD', id: '01a2c40f-0000-7000-8000-000000000009', fullName: 'Yara Hisham', paysFor: 'TERM', pricePerSession: 150, attendance: 'LATE', note: null, mark: null, behavior: null, parentNote: null };
 
       signIn('USER_READ');
-      await harness.navigateByUrl('/sessions?status=RUNNING&from=2026-01-01&to=2026-01-31');
+      await harness.navigateByUrl('/sessions?grade=PREP_3&status=RUNNING&from=2026-01-01&to=2026-01-31');
       const { params } = server.expectOne((request) => request.url === '/api/sessions').request;
-      expect(params.toString()).toBe('size=10&status=RUNNING&from=2026-01-01&to=2026-01-31');
+      expect(params.toString()).toBe('size=10&grade=PREP_3&status=RUNNING&from=2026-01-01&to=2026-01-31');
       await harness.navigateByUrl('/sessions');
       await reply('/api/sessions', pageOf(row));
       expect(words()).toMatch(/Prep 3 B.*Mariam Adel.*5 Jan 2026.*5:00 pm.*2 of 3.*Running/i);
@@ -819,6 +819,44 @@ describe('Management pages', () => {
     harness.detectChanges();
     expect(await asked([yara])).toEqual({ size: '20' });
     expect(card().querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('');
+  });
+
+  it('filters the sessions of a teacher by group, grade and day', async () => {
+    const url = `/api/users/${teacher.id}/sessions`;
+    const held = { id: '01a2c40f-0000-7000-8000-000000000011', group: { id: '01a2c40f-0000-7000-8000-000000000008', name: 'Prep 3 B' }, grade: 'PREP_3', date: '2026-01-05', startTime: '17:00', status: 'ENDED', studentCount: 3, presentCount: 1, lateCount: 1 };
+    await openTeacher('USER_READ');
+    for (const it of server.match((request) => request.url === '/api/grades/options')) it.flush(ok([{ code: 'PREP_2', name: 'Prep 2' }, { code: 'PREP_3', name: 'Third prep' }]));
+    const asked = async (items: object[], totalItems = items.length) => {
+      await settle();
+      const request = server.expectOne((it) => it.url === url);
+      request.flush(ok({ items, page: 0, size: 10, totalItems, totalPages: 1 + Math.floor(totalItems / 11) }));
+      await settle();
+      harness.detectChanges();
+      return request.request.params.toString();
+    };
+    const card = () => harness.routeNativeElement!.querySelector('app-sessions-card')!;
+    const choose = (selector: string, value: string, event = 'change') => {
+      const box = card().querySelector<HTMLInputElement>(selector)!;
+      box.value = value;
+      box.dispatchEvent(new Event(event));
+      harness.detectChanges();
+    };
+    expect(await asked([held], 984)).toBe('size=10');
+    expect(card().querySelector('h2')!.textContent).toContain('· 984');
+    expect(card().querySelector('tbody')!.textContent).toContain('Third prep');
+    choose('select', 'PREP_3');
+    expect(await asked([held])).toBe('size=10&grade=PREP_3');
+    choose('input[type=date]', '2026-01-01');
+    expect(await asked([held])).toBe('size=10&grade=PREP_3&from=2026-01-01');
+    choose('label:nth-of-type(2) input[type=date]', '2026-01-31');
+    expect(await asked([held])).toBe('size=10&grade=PREP_3&from=2026-01-01&to=2026-01-31');
+    choose('input[type=search]', 'zzz', 'input');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    harness.detectChanges();
+    expect(await asked([])).toBe('size=10&search=zzz&grade=PREP_3&from=2026-01-01&to=2026-01-31');
+    [...card().querySelectorAll('button')].find((it) => it.textContent!.trim() === 'Clear filters')!.click();
+    harness.detectChanges();
+    expect(await asked([held], 984)).toBe('size=10');
   });
 
   it('shows the attendance of a student to an admin and a center', async () => {

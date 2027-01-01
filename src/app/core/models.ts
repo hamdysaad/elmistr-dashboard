@@ -519,11 +519,15 @@ export interface GroupFilter extends ListFilter {
 
 export interface SessionFilter extends Omit<ListFilter, 'sort'> {
   seasonId: string;
+  grade: string;
   status: string;
   /** The first and last day. */
   from: string;
   to: string;
 }
+
+/** Of one teacher, where the search is for a group. */
+export type TeacherSessionFilter = Pick<SessionFilter, 'search' | 'grade' | 'from' | 'to' | 'page'>;
 
 export interface CatalogFilter extends ListFilter {
   active: string;

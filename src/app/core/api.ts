@@ -9,7 +9,7 @@ import {
   GroupOverview, GroupStudent, ListFilter, Memberships, Money, MoneyFilter, OnlinePayment, OtpChannel, Page, Payment, PaymentGateway, PaymentSettings, PayoutAccount, PayoutAccountDetails, Permission,
   PlacesAndPrices, Plan, PlanCode, PlanPeriod, PlanSettings, Refund, Role, RoleName,
   SaveGroup, SaveSlot, Season, SeasonDetails, SeasonOverview, SeasonOwner, SeasonSlot, SessionDetails, SessionFilter, SessionOverview,
-  StoreAccount, StorePurchase, StoreSettings, StoreType, Student, StudyGroup, Subscription, TeacherFile, TeacherLocation, TeacherOption, TeacherPlanDetails, TeacherProfile, TeachingGroup, TeachingSession, UpdateCatalogEntry,
+  StoreAccount, StorePurchase, StoreSettings, StoreType, Student, StudyGroup, Subscription, TeacherFile, TeacherLocation, TeacherOption, TeacherPlanDetails, TeacherProfile, TeacherSessionFilter, TeachingGroup, TeachingSession, UpdateCatalogEntry,
   UpdateCenter, UpdateUser, User, UserFilter, UserStatus,
 } from './models';
 
@@ -124,8 +124,8 @@ export class Api {
   }
 
   /** For a center account, only those that its teacher has at the center. */
-  sessions(teacherId: string, page: number, atMyCenter: boolean): Observable<Page<TeachingSession>> {
-    return this.get<Page<TeachingSession>>(`${teacherUrl(teacherId, atMyCenter)}/sessions`, { params: { page, size: 10 } });
+  sessions(teacherId: string, filter: TeacherSessionFilter, atMyCenter: boolean): Observable<Page<TeachingSession>> {
+    return this.get<Page<TeachingSession>>(`${teacherUrl(teacherId, atMyCenter)}/sessions`, { params: listParams({ size: 10, ...filter }) });
   }
 
   session(teacherId: string, id: string, atMyCenter: boolean): Observable<SessionDetails> {
