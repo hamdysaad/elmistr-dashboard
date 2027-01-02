@@ -504,6 +504,20 @@ export class Api {
     return this.post<BookingDetails>(`${MY_TEACHING}/bookings/${id}/decline`, answer);
   }
 
+  /** Another group of the same season, which the parent has to agree to. */
+  offerGroup(id: string, groupId: string): Observable<BookingDetails> {
+    return this.post<BookingDetails>(`${MY_TEACHING}/bookings/${id}/offer`, { groupId });
+  }
+
+  /** For a late payment: keeps the seat for 7 days from today, or takes the student out of the group. */
+  latePayment(paymentId: string, what: 'more-time' | 'free-seat'): Observable<BookingDetails> {
+    return this.post<BookingDetails>(`${MY_TEACHING}/payments/${paymentId}/${what}`, null);
+  }
+
+  markRefunded(refundId: string, method: 'CASH' | 'TRANSFER'): Observable<Refund> {
+    return this.post<Refund>(`${MY_TEACHING}/refunds/${refundId}/refunded`, { method });
+  }
+
   /** The cash arrived, or it was marked by mistake. */
   markPaid(paymentId: string, paid: boolean): Observable<BookingDetails> {
     const url = `${MY_TEACHING}/payments/${paymentId}/paid`;

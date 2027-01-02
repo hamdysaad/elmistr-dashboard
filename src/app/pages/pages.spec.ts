@@ -1443,11 +1443,11 @@ describe('Management pages', () => {
   const booking = {
     id: 'b1', status: 'CONFIRMED', teacher: { id: 't1', fullName: 'Hala Mostafa' }, parent: { id: 'p1', fullName: 'Nadia Kamel' }, student: { id: 'c1', kind: 'CHILD', fullName: 'Ziad Hassan', grade: 'PREP_3' },
     group: { id: 'g1', name: 'Prep 3 A' }, place: 'CENTER', slots: [], length: 'TERM', sessions: 32, price: 150, total: 4800, note: null, createdAt: '2026-12-01T10:00:00Z', answerBy: '2026-12-02T10:00:00Z',
-    declineReason: null, message: null, firstDate: '2026-12-05', lastDate: '2027-03-23', paid: 1200, notPaid: 3450, late: true, payWith: 'ONLINE', payBy: null,
+    declineReason: null, message: null, firstDate: '2026-12-05', lastDate: '2027-03-23', paid: 1200, notPaid: 3450, late: true, payWith: 'ONLINE', payBy: null, seasonId: 's9',
   };
   const payment = {
     id: 'y1', bookingId: 'b1', teacher: booking.teacher, parent: booking.parent, student: booking.student, group: booking.group, number: 2, sessions: 8, missed: 1, price: 150, amount: 1050,
-    firstDate: '2027-01-02', lastDate: '2027-01-26', dueDate: '2027-01-01', status: 'PAID', method: 'CASH', paidAt: '2027-01-01T10:00:00Z', markedBy: booking.teacher, online: null,
+    firstDate: '2027-01-02', lastDate: '2027-01-26', dueDate: '2027-01-01', seatKeptUntil: '2999-01-01', status: 'PAID', method: 'CASH', paidAt: '2027-01-01T10:00:00Z', markedBy: booking.teacher, online: null,
   };
   const refund = { id: 'r1', bookingId: 'b1', teacher: booking.teacher, parent: booking.parent, student: booking.student, sessions: 3, amount: 450, status: 'NOT_RECEIVED', method: 'CASH', createdAt: '2027-01-05T10:00:00Z', refundedAt: '2027-01-06T10:00:00Z' };
   const page = (...items: object[]) => ({ items, page: 0, size: 10, totalItems: items.length, totalPages: 1 });
@@ -1520,14 +1520,14 @@ describe('Management pages', () => {
 
     it('accepts one for a group after asking', async () => {
       await open(waiting, [], 'MY_EARNINGS_UPDATE');
-      expect(names()).toEqual(['Close', 'Decline', 'Accept']);
+      expect(names()).toEqual(['Close', 'Decline', 'Offer another group', 'Accept']);
       await press('Accept');
       expect(box().textContent).toContain('The student joins the group');
       server.expectNone({ method: 'POST' });
       await press('Accept');
       await answer('POST', 'bookings/b1/accept', { groupId: null }, { booking: { ...booking, status: 'ACCEPTED' }, payments: [due], refunds: [], unusedSessions: 0 });
       expect(box().textContent).toContain('Accepted, not paid');
-      expect(names()).toEqual(['Mark as paid in cash', 'Close']);
+      expect(names()).toEqual(['Mark as paid in cash', 'Give 7 more days', 'Close']);
     });
 
     it('accepts free times only with a group that has exactly these', async () => {
@@ -1588,7 +1588,7 @@ describe('Management pages', () => {
     it('marks cash as paid and undoes it, but not what came online', async () => {
       const online = { ...payment, id: 'y2', method: 'ONLINE' };
       await open(booking, [due, online, { ...payment, id: 'y3', status: 'NO_CHARGE' }], 'MY_EARNINGS_UPDATE');
-      expect(names()).toEqual(['Mark as paid in cash', 'Close']);
+      expect(names()).toEqual(['Mark as paid in cash', 'Give 7 more days', 'Close']);
       await press('Mark as paid in cash');
       await answer('POST', 'payments/y1/paid', null, { booking, payments: [payment, online], refunds: [], unusedSessions: 0 });
       expect(names()).toEqual(['Undo', 'Close']);
@@ -1598,8 +1598,62 @@ describe('Management pages', () => {
       expect(names()).toEqual(['Close']);
     });
 
+    it('offers another group of the same season with room', async () => {
+      const group = (id: string, studentCount: number) => ({ group: { id, name: 'Group ' + id, place: 'CENTER', slots: [{ id: 's' + id, day: 'SUNDAY', date: null, startTime: '17:00', minutes: 90 }], studentCount, seats: 8 } });
+      await open(waiting, [], 'MY_EARNINGS_UPDATE');
+      await press('Offer another group');
+      const params = await flush('/api/me/teacher/groups', page(group('g1', 1), group('full', 8), group('g2', 1), group('g3', 2)));
+      expect([params.get('seasonId'), params.get('grade')]).toEqual(['s9', 'PREP_3']);
+      // Not the one that the parent asked for.
+      const select = box().querySelector<HTMLSelectElement>('#offered-group')!;
+      expect([...select.options].map((it) => it.textContent)).toEqual(['Group g2 (1 of 8)', 'Group g3 (2 of 8)']);
+      expect(box().textContent).toContain('Sunday 5:00 pm');
+      select.value = 'g3';
+      select.dispatchEvent(new Event('change'));
+      await press('Offer another group');
+      await answer('POST', 'bookings/b1/offer', { groupId: 'g3' }, { booking: { ...waiting, status: 'OFFERED' }, payments: [], refunds: [], unusedSessions: 0 });
+      expect(box().textContent).toContain('Waiting for the parent');
+      expect(names()).toEqual(['Close']);
+    });
+
+    it('gives more time for a late payment, and frees the seat only after it', async () => {
+      await open(booking, [{ ...due, seatKeptUntil: '2020-01-08' }], 'MY_EARNINGS_UPDATE');
+      expect(box().textContent).toContain('seat kept until 8 Jan 2020');
+      expect(names()).toEqual(['Mark as paid in cash', 'Give 7 more days', 'Free the seat', 'Close']);
+      await press('Free the seat');
+      server.expectNone({ method: 'POST' });
+      expect(box().textContent).toContain('The student leaves the group');
+      await press('Cancel');
+      await press('Give 7 more days');
+      await answer('POST', 'payments/y1/more-time', null, { booking, payments: [due], refunds: [], unusedSessions: 0 });
+      expect(names()).toEqual(['Mark as paid in cash', 'Give 7 more days', 'Close']);
+    });
+
+    it('frees the seat of a late payment after asking, and marks what is paid back', async () => {
+      await open(booking, [{ ...due, seatKeptUntil: '2020-01-08' }], 'MY_EARNINGS_UPDATE');
+      await press('Free the seat');
+      box().querySelector<HTMLButtonElement>('.dialog-footer .btn-danger')!.click();
+      const ended = { ...booking, status: 'ENDED' };
+      await answer('POST', 'payments/y1/free-seat', null, { booking: ended, payments: [due], refunds: [refund, { ...refund, id: 'r2', status: 'REFUNDED' }], unusedSessions: 0 });
+      // The money is still to be paid, but there is no seat any more.
+      expect(names()).toEqual(['Mark as paid in cash', 'Mark as paid back', 'Close']);
+
+      await press('Mark as paid back');
+      const method = box().querySelector<HTMLSelectElement>('#refund-method')!;
+      method.value = 'TRANSFER';
+      method.dispatchEvent(new Event('change'));
+      box().querySelector<HTMLButtonElement>('.dialog-footer .btn-primary')!.click();
+      const sent = server.expectOne({ method: 'POST', url: '/api/me/teacher/refunds/r1/refunded' });
+      expect(sent.request.body).toEqual({ method: 'TRANSFER' });
+      sent.flush(ok(refund));
+      await flush(`${url}/b1`, { booking: ended, payments: [], refunds: [{ ...refund, status: 'REFUNDED', method: 'TRANSFER' }], unusedSessions: 0 });
+      await flush(url, page(ended));
+      expect(box().textContent).toContain('Transfer');
+      expect(names()).toEqual(['Close']);
+    });
+
     it('offers none of it without permission', async () => {
-      await open({ ...waiting, parent: { id: 'p1', fullName: '' } }, [due]);
+      await open({ ...waiting, parent: { id: 'p1', fullName: '' } }, [due, { ...due, id: 'y9', seatKeptUntil: '2020-01-08' }]);
       expect(names()).toEqual(['Close']);
       // In the list and in the booking.
       expect(shownText().match(/No name yet/g)).toHaveLength(2);

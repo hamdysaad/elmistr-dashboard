@@ -783,6 +783,7 @@ export interface Booking {
   payWith: 'CASH' | 'ONLINE';
   /** Until when the first payment must be made online, or the seat is free again. */
   payBy: string | null;
+  seasonId: string;
 }
 
 export interface Payment {
@@ -800,6 +801,8 @@ export interface Payment {
   firstDate: string;
   lastDate: string;
   dueDate: string;
+  /** After it the teacher can give the seat of a late payment away. */
+  seatKeptUntil: string;
   status: (typeof PAYMENT_STATUSES)[number];
   method: 'CASH' | 'ONLINE';
   paidAt: string | null;
